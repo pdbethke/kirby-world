@@ -1,6 +1,9 @@
 # Changelog
 
-## 0.3.0
+## 0.2.2
+
+Purely additive, so a patch release: kirby-combat 0.39.0 pins `kirby-world<0.3.0`,
+and nothing here changes what it uses.
 
 - **The geography ladder above the Scene.** New `Atlas` (one world's
   geography, checked as a whole), `Region`, `Locale` and `WorldMap`. Locales
