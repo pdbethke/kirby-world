@@ -30,9 +30,11 @@ from kirby_world.scene import (
     is_climbable,
     wall_top_surface,
 )
+from kirby_world.source import SOURCE_STATUSES, SourceRef
 from kirby_world.world import World
 
 __all__ = [
+    "SOURCE_STATUSES",
     "AmbientConditions",
     "ArenaGenerator",
     "Construct",
@@ -43,6 +45,7 @@ __all__ = [
     "Position",
     "Scene",
     "SceneBounds",
+    "SourceRef",
     "Surface",
     "Wall",
     "World",
