@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0
+
+- **The geography ladder above the Scene.** New `Atlas` (one world's
+  geography, checked as a whole), `Region`, `Locale` and `WorldMap`. Locales
+  nest (a neighbourhood inside a city), and a locale lists the Scenes drawn
+  inside it, which joins campaign scale to tactical scale. `World` is
+  unchanged; an `Atlas` belongs to the `World` whose id it carries. Design:
+  kirby `docs/superpowers/specs/2026-11-21-living-world-design.md` §6.3.
+- **`SourceRef`**: where a record came from, so a later import of the same
+  world finds it again by the source's own id. `SOURCE_STATUSES` and
+  `check_source_status` (a record a source stopped reporting stays, `gone`).
+
 ## 0.2.1
 
 - **A runner stopped by a wall ends on his side of it, not on its line.** A

@@ -15,6 +15,7 @@ from kirby_world.construct import (
     constructs_in,
 )
 from kirby_world.generate import ArenaGenerator, generate_arena
+from kirby_world.geography import LOCALE_KINDS, Atlas, Locale, Region, WorldMap
 from kirby_world.movement_legality import mode_requires_support
 from kirby_world.occupancy import blocked_by_furnishing, position_of
 from kirby_world.scene import (
@@ -30,26 +31,32 @@ from kirby_world.scene import (
     is_climbable,
     wall_top_surface,
 )
-from kirby_world.source import SOURCE_STATUSES, SourceRef
+from kirby_world.source import SOURCE_STATUSES, SourceRef, check_source_status
 from kirby_world.world import World
 
 __all__ = [
+    "LOCALE_KINDS",
     "SOURCE_STATUSES",
     "AmbientConditions",
     "ArenaGenerator",
+    "Atlas",
     "Construct",
     "ConstructEffect",
     "Furnishing",
     "Hazard",
     "HazardEffect",
+    "Locale",
     "Position",
+    "Region",
     "Scene",
     "SceneBounds",
     "SourceRef",
     "Surface",
     "Wall",
     "World",
+    "WorldMap",
     "blocked_by_furnishing",
+    "check_source_status",
     "construct_from_hazard",
     "construct_from_spawn_spec",
     "construct_from_wall",

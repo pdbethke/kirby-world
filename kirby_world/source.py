@@ -35,3 +35,14 @@ class SourceRef:
     def __str__(self) -> str:
         return f"{self.source}:{self.world_id}:{self.kind}:{self.external_id}"
 
+
+
+def check_source_status(owner: str, has_source: bool, status: str | None) -> None:
+    """A record from a source says whether the source still has it; a record
+    built by hand says nothing. Every record that can carry a source uses this."""
+    if has_source and status not in SOURCE_STATUSES:
+        raise ValueError(
+            f"{owner}: source_status must be one of {SOURCE_STATUSES}, got {status!r}"
+        )
+    if not has_source and status is not None:
+        raise ValueError(f"{owner}: source_status is set but the record has no source")
