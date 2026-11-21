@@ -82,6 +82,7 @@ class Region:
     locale_ids: tuple[str, ...]
     center_locale_id: str | None
     source_ref: SourceRef | None
+    source_status: str | None
 
     def __post_init__(self) -> None:
         owner = f"region {self.id!r}"
@@ -91,6 +92,7 @@ class Region:
             raise ValueError(
                 f"{owner}: centre {self.center_locale_id!r} is not one of its locales"
             )
+        check_source_status(owner, self.source_ref is not None, self.source_status)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -138,6 +140,20 @@ class Atlas:
             for locale_id in region.locale_ids:
                 if locale_id not in by_id:
                     raise ValueError(f"region {region.id!r}: locale {locale_id!r} is not in the atlas")
+        source_owner: dict[SourceRef, str] = {}
+        for kind, records in (("locale", self.locales), ("region", self.regions)):
+            for record in records:
+                ref = record.source_ref
+                if ref is None:
+                    continue
+                owner = f"{kind} {record.id!r}"
+                if ref.world_id != self.world_id:
+                    raise ValueError(
+                        f"{owner}: source ref {ref} names world {ref.world_id!r}, not {self.world_id!r}"
+                    )
+                if ref in source_owner:
+                    raise ValueError(f"source ref {ref} is claimed by {source_owner[ref]} and {owner}")
+                source_owner[ref] = owner
         object.__setattr__(self, "_by_id", by_id)
         object.__setattr__(self, "_scene_home", scene_home)
 

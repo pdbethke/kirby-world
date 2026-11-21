@@ -23,7 +23,7 @@ def _atlas(locales=None, regions=None, world_map=None):
     if regions is None:
         regions = (Region(id="the-coast", world_id="w-1", name="The Coast",
                           locale_ids=("riverside", "bay"), center_locale_id="riverside",
-                          source_ref=None),)
+                          source_ref=None, source_status=None),)
     return Atlas(world_id="w-1", world_map=world_map, locales=locales, regions=regions)
 
 
@@ -94,12 +94,12 @@ def test_one_scene_in_two_locales_is_refused():
 def test_a_region_centre_must_be_one_of_its_locales():
     with pytest.raises(ValueError, match="bay"):
         Region(id="r", world_id="w-1", name="R", locale_ids=("riverside",),
-               center_locale_id="bay", source_ref=None)
+               center_locale_id="bay", source_ref=None, source_status=None)
 
 
 def test_a_region_naming_an_unknown_locale_is_refused():
     region = Region(id="r", world_id="w-1", name="R", locale_ids=("atlantis",),
-                    center_locale_id=None, source_ref=None)
+                    center_locale_id=None, source_ref=None, source_status=None)
     with pytest.raises(ValueError, match="atlantis"):
         _atlas(regions=(region,))
 
@@ -110,3 +110,26 @@ def test_world_map_needs_a_positive_size():
     m = WorldMap(width=4800, height=2699, units="map units", layer_refs={"height": "save:pixHeight"})
     with pytest.raises(TypeError):
         m.layer_refs["biome"] = "x"
+
+
+def _ref(external_id, world_id="w-1"):
+    return SourceRef(source="fms", world_id=world_id, kind="province", external_id=external_id)
+
+
+def test_a_region_from_a_source_says_whether_it_is_still_there():
+    with pytest.raises(ValueError, match="source_status"):
+        Region(id="r", world_id="w-1", name="R", locale_ids=(), center_locale_id=None,
+               source_ref=_ref("d-1"), source_status=None)
+
+
+def test_two_locales_with_the_same_source_ref_are_refused():
+    with pytest.raises(ValueError, match="fms:w-1:province:88"):
+        _atlas(locales=(_locale("a", source_ref=_ref("88"), source_status="present"),
+                        _locale("b", source_ref=_ref("88"), source_status="present")),
+               regions=())
+
+
+def test_a_source_ref_from_another_world_is_refused():
+    with pytest.raises(ValueError, match="w-2"):
+        _atlas(locales=(_locale("a", source_ref=_ref("88", "w-2"), source_status="present"),),
+               regions=())
