@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.3
+
+Additive, so a patch release (kirby-combat pins `kirby-world<0.3.0`). Requires
+**kirby-terrain >= 0.5.0**. 0.2.2 was never released; it ships with this.
+
+- **A Construct knows how big it is.** `Construct.target_size` is its band of
+  the 6E2 p.51 Target Size table (kirby-terrain's `TargetSize`), and
+  `Construct.largest_dimension_m` the measure it is read from: a segment's
+  length, a footprint's bounding-box sides, `height_m` and the elevation
+  band. 6E2 p.172 makes it the measure of how easy an object is to hit
+  (human-sized is DCV 3); kirby-combat reads it for its object Attack Roll.
+- **Derived, not stated** (RULING): computed by kirby-terrain's one function,
+  `target_size_from_extent`, the one `TerrainObject.target_size` uses, so the
+  size travels with the geometry every projection already carries
+  (`construct_from_wall`, a Furnishing through `constructs_in`,
+  `construct_from_spawn_spec`) and no constructor changes or can state a size
+  its shape denies. No default: a Construct with neither a segment nor a
+  polygon raises when asked its size. Cost if wrong: a GM who wants an
+  object to count as bigger or smaller than its shape must reshape it.
+
 ## 0.2.2
 
 Purely additive, so a patch release: kirby-combat 0.39.0 pins `kirby-world<0.3.0`,

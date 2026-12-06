@@ -10,9 +10,12 @@ driver hydration on the next step.
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from typing import Literal
+
+from kirby_terrain import TargetSize, target_size_from_extent
 
 from kirby_world.geometry import point_in_polygon_xy
 from kirby_world.scene import Hazard, Position, Wall
@@ -100,6 +103,49 @@ class Construct:
         in kirby-api, which constructs these by keyword -- behaving exactly
         as it did before PD and ED were separated."""
         return self.def_value if self.ed_value is None else self.ed_value
+
+    @property
+    def largest_dimension_m(self) -> float:
+        """The largest of its length, width and height, in metres.
+
+        Read off the geometry this Construct already carries: a segment's
+        length (3D), a footprint's bounding-box sides, and its height, which
+        is `height_m` for a wall or barrier and the elevation band for a
+        footprint or zone (`constructs_in` projects a Furnishing with its
+        height in the band). Bounding-box sides rather than the diagonal,
+        as `Furnishing.length_m` reads a footprint. Raises ValueError for a
+        Construct with neither a segment nor a polygon.
+        """
+        lo, hi = self.elevation_range_m
+        dims = [self.height_m, hi - lo]
+        if self.segment is not None:
+            a, b = self.segment
+            dims.append(math.dist((a.x, a.y, a.z), (b.x, b.y, b.z)))
+        elif self.polygon_xy:
+            xs = [p[0] for p in self.polygon_xy]
+            ys = [p[1] for p in self.polygon_xy]
+            dims += [max(xs) - min(xs), max(ys) - min(ys)]
+        else:
+            raise ValueError(
+                f"construct {self.obj_id!r} has neither a segment nor a "
+                "polygon, so it has no size: give it the geometry it occupies"
+            )
+        return max(dims)
+
+    @property
+    def target_size(self) -> TargetSize:
+        """Its band of the Target Size table (6E2 p.51), which 6E2 p.172
+        makes the measure of how easy an object is to hit.
+
+        DERIVED from the geometry by kirby-terrain's one function,
+        `target_size_from_extent`, the same one `TerrainObject.target_size`
+        uses; never stated, so the size always travels with the shape it is
+        projected from (a Wall's segment and height, a Furnishing's
+        footprint and height, a spawned Barrier's placement) and no
+        constructor can state one its shape denies. No default: no
+        geometry, or no extent, raises.
+        """
+        return target_size_from_extent(self.largest_dimension_m)
 
 
 def construct_from_spawn_spec(
