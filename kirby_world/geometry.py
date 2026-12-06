@@ -214,11 +214,10 @@ def first_blocking_surface(
     shot through six metres of concrete -- a vertical hole in the perception
     gate that exists to stop an AI acting on what it cannot perceive.
 
-    6E1 p148: "LOS means the character has direct perception of or can
-    perceive any part of the target with a Targeting Sense." APG p64, on
-    breaking a mentalist's LOS: "all the victim has to do is move to a
-    position where there's an obstacle (a wall, a large [object])". A solid
-    floor defeats direct perception exactly as a wall does.
+    6E1 p148 defines Line Of Sight as perceiving some part of the target
+    directly with a Targeting Sense. APG p64, on breaking a mentalist's LOS,
+    says the victim need only put an obstacle such as a wall between them.
+    A solid floor defeats direct perception exactly as a wall does.
 
     Blocking predicate:
       - surface.is_supporting  (False means combatants fall through it, so a
