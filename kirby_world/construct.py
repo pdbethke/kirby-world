@@ -10,12 +10,11 @@ driver hydration on the next step.
 """
 from __future__ import annotations
 
-import math
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from kirby_terrain import TargetSize, target_size_from_extent
+from kirby_terrain import TargetSize, largest_extent_m, target_size_from_extent
 
 from kirby_world.geometry import point_in_polygon_xy
 from kirby_world.scene import Hazard, Position, Wall
@@ -108,29 +107,33 @@ class Construct:
     def largest_dimension_m(self) -> float:
         """The largest of its length, width and height, in metres.
 
-        Read off the geometry this Construct already carries: a segment's
-        length (3D), a footprint's bounding-box sides, and its height, which
-        is `height_m` for a wall or barrier and the elevation band for a
-        footprint or zone (`constructs_in` projects a Furnishing with its
-        height in the band). Bounding-box sides rather than the diagonal,
-        as `Furnishing.length_m` reads a footprint. Raises ValueError for a
-        Construct with neither a segment nor a polygon.
+        Read by kirby-terrain's one reader, `largest_extent_m`, off the
+        geometry this Construct already carries: its segment or footprint,
+        `height_m` (a wall or barrier) and its elevation band (a footprint or
+        zone; `constructs_in` projects a Furnishing with its height there).
+        Which dimension counts is terrain's ruling, not this package's.
+        Raises ValueError for a Construct with neither a segment nor a
+        polygon.
         """
-        lo, hi = self.elevation_range_m
-        dims = [self.height_m, hi - lo]
         if self.segment is not None:
             a, b = self.segment
-            dims.append(math.dist((a.x, a.y, a.z), (b.x, b.y, b.z)))
-        elif self.polygon_xy:
-            xs = [p[0] for p in self.polygon_xy]
-            ys = [p[1] for p in self.polygon_xy]
-            dims += [max(xs) - min(xs), max(ys) - min(ys)]
-        else:
-            raise ValueError(
-                f"construct {self.obj_id!r} has neither a segment nor a "
-                "polygon, so it has no size: give it the geometry it occupies"
-            )
-        return max(dims)
+            return largest_extent_m(
+                segment=((a.x, a.y, a.z), (b.x, b.y, b.z)),
+                height_m=self.height_m, band=self.elevation_range_m)
+        if self.polygon_xy:
+            return largest_extent_m(
+                footprint=self.polygon_xy,
+                height_m=self.height_m, band=self.elevation_range_m)
+        raise ValueError(
+            f"construct {self.obj_id!r} has neither a segment nor a "
+            "polygon, so it has no size: give it the geometry it occupies"
+        )
+
+    @property
+    def has_geometry(self) -> bool:
+        """Whether it occupies anywhere: a segment or a polygon. A thing
+        with neither cannot be measured, aimed at or reached."""
+        return self.segment is not None or bool(self.polygon_xy)
 
     @property
     def target_size(self) -> TargetSize:

@@ -11,6 +11,11 @@ Additive, so a patch release (kirby-combat pins `kirby-world<0.3.0`). Requires
   length, a footprint's bounding-box sides, `height_m` and the elevation
   band. 6E2 p.172 makes it the measure of how easy an object is to hit
   (human-sized is DCV 3); kirby-combat reads it for its object Attack Roll.
+- **Measured by kirby-terrain** (fix round 1, review M1): `largest_dimension_m`
+  calls terrain's `largest_extent_m`, the one reading of which dimension
+  counts, so terrain and world cannot measure differently. The scale is
+  terrain's (RULING F13: the 6E2 p.189 Vehicle Size Table's). New
+  `Construct.has_geometry`: a segment or a polygon.
 - **Derived, not stated** (RULING): computed by kirby-terrain's one function,
   `target_size_from_extent`, the one `TerrainObject.target_size` uses, so the
   size travels with the geometry every projection already carries
