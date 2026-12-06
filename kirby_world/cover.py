@@ -4,9 +4,9 @@ Two layers:
   1. ``compute_cover_level`` — scene-aware analysis returning a 0-4 abstract
      cover *level* (a property of Walls/Surfaces, not directly the OCV penalty).
   2. ``cover_ocv_modifier(percent_covered)`` — RAW lookup: percent of target
-     covered → OCV penalty per 6E2 p45 §BEHIND COVER MODIFIERS.
+     covered → OCV penalty per 6E2 p43 §BEHIND COVER MODIFIERS.
 
-Per 6E2 p45 §BEHIND COVER MODIFIERS, the OCV penalty has six discrete buckets:
+Per 6E2 p43 §BEHIND COVER MODIFIERS, the OCV penalty has six discrete buckets:
     0-10%   →  0    (no cover / under cover but exposed)
     11-24%  → -1    (light cover, e.g., behind a chair)
     25-50%  → -2    (half cover, e.g., behind a low wall, knee-deep in water)
@@ -39,7 +39,7 @@ from kirby_world.geometry import (
 )
 from kirby_world.scene import Position, Scene, Surface, Wall
 
-# Per 6E2 p45 §BEHIND COVER MODIFIERS — discrete percent-of-target-covered
+# Per 6E2 p43 §BEHIND COVER MODIFIERS — discrete percent-of-target-covered
 # buckets map to OCV penalties. Each tuple is (max_percent_in_bucket, ocv_mod).
 _COVER_PERCENT_TO_OCV: list[tuple[int, int]] = [
     (10, 0),      # 0-10%: no penalty
@@ -54,7 +54,7 @@ _COVER_PERCENT_TO_OCV: list[tuple[int, int]] = [
 def cover_ocv_modifier(percent_covered: int) -> int:
     """Return the OCV penalty for an attack on a target this percent covered.
 
-    Per 6E2 p45 §BEHIND COVER MODIFIERS. Input is clamped to [0, 100].
+    Per 6E2 p43 §BEHIND COVER MODIFIERS. Input is clamped to [0, 100].
     """
     pct = max(0, min(100, int(percent_covered)))
     for max_pct, mod in _COVER_PERCENT_TO_OCV:
@@ -142,7 +142,7 @@ FOOTPRINT_SAMPLE_M = 0.5
 def _covers_the_target(wall: Wall, shooter_pos: Position, target_pos: Position) -> bool:
     """Whether this wall is the TARGET's cover rather than the shooter's.
 
-    6E2 p.45 makes cover a fact about the target: "Targets who are partly
+    6E2 p.43 makes cover a fact about the target: "Targets who are partly
     Behind Cover are harder to hit. The less of the target that can be
     perceived and targeted, the worse the attacker's OCV penalty." A wall
     standing at the shooter's feet hides the SHOOTER and hides nothing of
@@ -232,7 +232,7 @@ def compute_cover_level(
     # and placement could not keep men out of it.
     #
     # The same ownership test as the walls above --- `_covers_the_target`
-    # --- because cover belongs to whoever is behind it (6E2 p.45), and
+    # --- because cover belongs to whoever is behind it (6E2 p.43), and
     # that rule does not change with the shape of the thing.
     for f in (getattr(scene, "furnishings", None) or []):
         if not _footprint_between(f, shooter_pos, target_pos):
@@ -363,7 +363,7 @@ class CoverSpot:
     whose four edge walls are one object (`Scene.is_furnishing_edge`); a
     wagon is one spot, not four planks. ``cover_by_threat`` maps each
     threat id to the 0-4 level `compute_cover_level` gives at ``position``,
-    because cover is a fact about the target against ONE shooter (6E2 p.45)
+    because cover is a fact about the target against ONE shooter (6E2 p.43)
     and a spot that works against the east side may not against the north.
     """
     position: Position

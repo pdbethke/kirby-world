@@ -1,6 +1,6 @@
 """Cover belongs to whoever is behind it.
 
-6E2 p.45: "Targets who are partly Behind Cover are harder to hit. The less
+6E2 p.43: "Targets who are partly Behind Cover are harder to hit. The less
 of the target that can be perceived and targeted, the worse the attacker's
 OCV penalty." It is a statement about how much of the TARGET the shooter
 can see.

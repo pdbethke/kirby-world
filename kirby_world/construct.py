@@ -53,7 +53,7 @@ class Construct:
     permeability: Permeability = "porous"
     cover_level: int = 0
     #: Levels of "Cannot Be Escaped With Teleportation" on the source
-    #: Barrier (6E1 p175): a teleport path may not pass this construct
+    #: Barrier (6E1 p173): a teleport path may not pass this construct
     #: unless the Teleportation carries at least as many levels of
     #: Armor Piercing (movement_legality gates on it). 0 = no effect.
     no_teleport_levels: int = 0
@@ -69,7 +69,7 @@ class Construct:
     #: light enough to lift, which is what the weight gate already asks.
     portable: bool = False
     def_value: int | None = None
-    ed_value: int | None = None             # ED, when it differs from PD (6E2 p173)
+    ed_value: int | None = None             # ED, when it differs from PD (6E2 p171)
     resistant: bool = True                  # False = Normal Defense, not applied vs Killing
     body: int | None = None
     #: The obj_id of the structure this is a FACE of. Rides across from
@@ -142,7 +142,7 @@ class Construct:
 
     @property
     def target_size(self) -> TargetSize:
-        """Its band of the Target Size table (6E2 p.51), which 6E2 p.172
+        """Its band of the Target Size table (6E2 p.51), which 6E2 p.170
         makes the measure of how easy an object is to hit.
 
         DERIVED from the geometry by kirby-terrain's one function,
@@ -273,7 +273,7 @@ def constructs_in(scene, damage: Mapping[str, int] | None = None) -> list[Constr
     # FURNISHINGS ARE THINGS YOU CAN SHOOT. A wagon nobody can hit is a
     # wagon nobody can shoot the cover out from under, which is precisely
     # what `smash_cover` exists to do. Their durability comes from 6E2
-    # p.173's Objects Table via the material they name, so nobody types a
+    # p.171's Objects Table via the material they name, so nobody types a
     # BODY into a scene file by hand.
     for f in (getattr(scene, "furnishings", None) or []):
         if f.id in seen:

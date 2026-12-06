@@ -2,7 +2,7 @@
 
 Lifted from the wall loops in kirby-combat's enumeration (Hide) and Brief
 (sightings), which each walked `scene.walls` on their own. The cover level
-is 6E2 p.45's "behind cover" fact, computed per threat.
+is 6E2 p.43's "behind cover" fact, computed per threat.
 """
 from __future__ import annotations
 

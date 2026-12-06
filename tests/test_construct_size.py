@@ -1,5 +1,5 @@
 """A Construct's Target Size (6E2 p.51), for kirby-combat's object Attack
-Roll (6E2 p.172: a human-sized object is DCV 3, other sizes take the Target
+Roll (6E2 p.170: a human-sized object is DCV 3, other sizes take the Target
 Size modifiers).
 
 DERIVED, not stated: kirby-terrain's `target_size_from_extent` over the
@@ -26,7 +26,7 @@ def _scene(**kw) -> Scene:
 
 
 def test_a_wall_is_sized_by_its_length_or_height():
-    """A 10 m wall face, 3 m high: as long as 6E2 p.189's school bus, +4."""
+    """A 10 m wall face, 3 m high: as long as 6E2 p.187's school bus, +4."""
     wall = Wall(id="w", name="w",
                 segment=(Position(0, 0, 0), Position(10, 0, 0)),
                 height_m=3.0, def_value=5, body=3)
@@ -51,7 +51,7 @@ def test_a_wagon_is_sized_by_its_length():
                        polygon_xy=[(0, 0), (4, 0), (4, 1.8), (0, 1.8)],
                        height_m=1.5, pd=3, ed=3, body=8)
     (c,) = constructs_in(_scene(furnishings=[wagon]))
-    # 4m long: 2x human size, +2, as 6E2 p.189's 4m sportscar.
+    # 4m long: 2x human size, +2, as 6E2 p.187's 4m sportscar.
     assert c.target_size.ocv_modifier == 2 and c.target_size.name == "Large"
 
 
@@ -60,7 +60,7 @@ def test_a_spawned_barrier_is_sized_by_the_dimensions_it_was_placed_with():
         obj_id="fw", kind="force_wall",
         segment=(Position(0, 0, 0), Position(6, 0, 0)), height_m=3.0,
         def_value=5, body=5)
-    # 6m: past 4 x root 2 (5.66m), +3, as 6E2 p.189 puts its 6.4m limousine.
+    # 6m: past 4 x root 2 (5.66m), +3, as 6E2 p.187 puts its 6.4m limousine.
     assert c.target_size.ocv_modifier == 3
 
 

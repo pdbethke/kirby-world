@@ -161,7 +161,7 @@ def darkness_zones_for(scene: Scene, sense_group: str | None) -> list:
 
 
 def _darkness_on_ray(a: Position, b: Position, zones) -> bool:
-    """True if any zone blocks the a->b ray — 6E1 p.188's into / out of /
+    """True if any zone blocks the a->b ray — 6E1 p.186's into / out of /
     through, the same crossing-or-endpoint-inside test
     ``perception._darkness_blocks`` applies. Kept here rather than imported
     from ``perception`` because ``scene/`` does not depend on that module and
@@ -203,7 +203,7 @@ def nearest_visible_point(observer: Position, target: Position, scene: Scene, *,
     still validates reachability per movement mode via movement_reach.)
     """
     walls = [w for w in scene.walls if getattr(w, "blocks_los", True)]
-    # 6E1 p.188: a Darkness field is impenetrable to the Senses it affects,
+    # 6E1 p.186: a Darkness field is impenetrable to the Senses it affects,
     # so a line of fire that crosses one is not clear no matter what the
     # walls do. Opt-in via `sense_group`: without it this function stays the
     # pure wall geometry every existing caller passes it. An AI looking for

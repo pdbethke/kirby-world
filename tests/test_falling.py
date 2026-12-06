@@ -54,7 +54,7 @@ def test_falling_damage_formula_6e_one_d6_per_2m():
 
 
 def test_long_falls_take_velocity_at_impact_to_30d6():
-    # Long Falls take the velocity at impact (6E2 p.142's Falling Table):
+    # Long Falls take the velocity at impact (6E2 p.140's Falling Table):
     # 10, 30, 60, 100, 150, 210 m fallen by the end of Segments 1-6.
     assert compute_falling_damage(fall_distance_m=21) == 10    # lands at 20m/Segment
     assert compute_falling_damage(fall_distance_m=100) == 20   # lands at 40m/Segment

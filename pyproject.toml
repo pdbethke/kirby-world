@@ -6,7 +6,7 @@ requires-python = ">=3.12"
 license = {text = "PolyForm Noncommercial License 1.0.0"}
 readme = "README.md"
 authors = [{name = "PeterB"}]
-# One dependency, and it is a leaf: kirby-terrain owns the 6E2 p173 Objects
+# One dependency, and it is a leaf: kirby-terrain owns the 6E2 p171 Objects
 # Table a Furnishing's durability is read from. Nothing here imports the fight
 # engine; the fight imports this.
 dependencies = ["kirby-terrain>=0.5.0"]

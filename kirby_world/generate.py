@@ -84,7 +84,7 @@ def _require_generator(generator) -> ArenaGenerator:
 
 #: Furniture a WITH_COVER arena is stocked from: (kind, OBJECT_DURABILITY
 #: material, footprint length m, footprint width m, height m). Materials are
-#: 6E2 p.173 Objects Table rows; the sizes are ours (the table has none).
+#: 6E2 p.171 Objects Table rows; the sizes are ours (the table has none).
 FURNISHING_KINDS: tuple[tuple[str, str, float, float, float], ...] = (
     ("crates", "furniture, heavy wood", 1.2, 1.2, 1.2),
     ("car", "automobile", 4.5, 1.8, 1.5),
@@ -119,7 +119,7 @@ def _half_extent(fighter_count: int) -> float:
 
 
 def _climb_difficulty_for(height_m: float) -> int | None:
-    """6E1 p.70: an ORDINARY face needs no Skill, a DIFFICULT one does.
+    """6E1 p.68: an ORDINARY face needs no Skill, a DIFFICULT one does.
 
     Difficulty FOLLOWS FROM HEIGHT rather than being rolled beside it.
     Rolling the two independently produced 0.9m parapets that needed

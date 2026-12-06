@@ -1,6 +1,6 @@
 """Falling — support check, falling damage, landing resolution.
 
-Falling damage is 6E2 p.142: a Short Fall (20m or less) does 1d6 per full 2m
+Falling damage is 6E2 p.140: a Short Fall (20m or less) does 1d6 per full 2m
 fallen; a Long Fall (21m or more) does 1d6 per 2m/Segment of VELOCITY at impact,
 read off the Falling Table (+10m velocity each Segment, applied before the
 move, to a 60m maximum, so a fall never does more than 30d6).
@@ -45,7 +45,7 @@ MAX_FALL_VELOCITY_M = 60
 
 
 def impact_velocity(fall_distance_m: float) -> int:
-    """The Falling Table (6E2 p.142): velocity in m/Segment when a fall of this
+    """The Falling Table (6E2 p.140): velocity in m/Segment when a fall of this
     length strikes the ground. Gravity adds 10m each Segment before the move,
     and velocity stops rising at 60m/Segment."""
     velocity = fallen = 0
@@ -56,7 +56,7 @@ def impact_velocity(fall_distance_m: float) -> int:
 
 
 def compute_falling_damage(fall_distance_m: float) -> int:
-    """Normal Damage dice for a fall (6E2 p.142).
+    """Normal Damage dice for a fall (6E2 p.140).
 
     Short Fall (20m or less): 1d6 per full 2m fallen ("a four-story building
     16m high would take 8d6"). Long Fall (21m or more): 1d6 per 2m/Segment of

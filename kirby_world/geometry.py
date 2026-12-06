@@ -111,7 +111,7 @@ def path_crosses_polygon(
 #: `falling.is_supported_at`), and a point ON a wall's line is on neither
 #: side of it --- every sight line to him crosses the wall, so nobody sees
 #: him from either side (Billy Claiborne in the corral, 2026-11-11). Left
-#: this far back he is on the side he came from, where 6E2 p.118 leaves a
+#: this far back he is on the side he came from, where 6E2 p.116 leaves a
 #: man Knocked Back into a wall: "he stops".
 WALL_FACE_CLEARANCE_M = 0.01
 
@@ -214,8 +214,8 @@ def first_blocking_surface(
     shot through six metres of concrete -- a vertical hole in the perception
     gate that exists to stop an AI acting on what it cannot perceive.
 
-    6E1 p150: "LOS means the character has direct perception of or can
-    perceive any part of the target with a Targeting Sense." APG p66, on
+    6E1 p148: "LOS means the character has direct perception of or can
+    perceive any part of the target with a Targeting Sense." APG p64, on
     breaking a mentalist's LOS: "all the victim has to do is move to a
     position where there's an obstacle (a wall, a large [object])". A solid
     floor defeats direct perception exactly as a wall does.

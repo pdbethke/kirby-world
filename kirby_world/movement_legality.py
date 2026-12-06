@@ -19,7 +19,7 @@ Per-mode rules (spec §2 / Decisions §3):
   - swimming      only toward/within a water surface; otherwise unavailable.
   - tunneling     v1 simple — same/ground elevation within range (material-DEF
                   deferred).
-  - climbing      legal only ALONG a climbable face (6E1 p70): both endpoints
+  - climbing      legal only ALONG a climbable face (6E1 p68): both endpoints
                   must lie within reach of the same climbable wall's segment,
                   and the move must not cross through the wall's own plane —
                   a lateral half-move at ground level is not a climb, it's a
@@ -184,7 +184,7 @@ def movement_reach(
     unaffected.
 
     `mover_can_move` defaults to True. Whether the mover may move AT ALL is
-    a question about the mover, not the place --- a Stunned man (6E2 p.106)
+    a question about the mover, not the place --- a Stunned man (6E2 p.104)
     cannot, and asking that is the combat engine's job, done before it
     calls here. When False the move is refused the same way every other
     "can't get there" case in this function is: an unreachable
@@ -352,7 +352,7 @@ def _noteleport_blocked(
 ) -> bool:
     """True when the straight blink path crosses a Construct carrying more
     levels of Cannot Be Escaped With Teleportation than the mover's
-    Teleportation has Armor Piercing (6E1 p175 — AP cancels the advantage
+    Teleportation has Armor Piercing (6E1 p173 — AP cancels the advantage
     level for level; both sides stack).
 
     Segment barriers block when the path's interpolated z at the crossing
@@ -410,7 +410,7 @@ def _teleportation(
     d3 = distance_3d(from_pos, to_pos)
     reachable = d3 <= distance_m + _EPS and is_supported_at(to_pos, scene)
     # No path → ignores walls; either lands at the supported target or doesn't go.
-    # EXCEPT a Barrier with Cannot Be Escaped With Teleportation (6E1 p175):
+    # EXCEPT a Barrier with Cannot Be Escaped With Teleportation (6E1 p173):
     # the blink may not pass it unless the Teleportation's Armor Piercing
     # levels meet the Barrier's NOTELEPORT levels.
     if reachable and _noteleport_blocked(from_pos, to_pos, scene, ap_levels):
@@ -442,7 +442,7 @@ def _tunneling(
 def _climbing(
     from_pos: Position, to_pos: Position, distance_m: float, scene: Scene
 ) -> MovementOutcome:
-    """Climbing (6E1 p70). Legal only ALONG a climbable face, never THROUGH
+    """Climbing (6E1 p68). Legal only ALONG a climbable face, never THROUGH
     one:
 
       - both `to_pos` AND `from_pos` must lie within ``CLIMB_FACE_REACH_M``

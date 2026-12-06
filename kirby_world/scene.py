@@ -50,7 +50,7 @@ class Surface:
     cover_level: int = 0                    # 0 (none) — 4 (full)
     is_supporting: bool = True              # False = combatants fall through
     is_precarious: bool = False             # narrow footing — see footing rules
-    # 6E1 p70: None = cannot be climbed; 0 = ordinary (a ladder — no Climbing
+    # 6E1 p68: None = cannot be climbed; 0 = ordinary (a ladder — no Climbing
     # Skill needed); > 0 = difficult, and subtracts from the Climbing roll.
     climb_difficulty: int | None = None
 
@@ -59,7 +59,7 @@ def refuse_a_target_with_no_extent(obj_id: str, extent_m: float) -> None:
     """A destructible thing must have a size (fix round 2, review N3).
 
     Something that can be shot at is offered as a target, and a shot at an
-    object reads its Target Size (6E2 p.172, p.51), which a thing with no
+    object reads its Target Size (6E2 p.170, p.51), which a thing with no
     length, width or height does not have. Refused HERE, by name, where it
     is built, rather than when a fight's menu reads it: a raise inside the
     menu takes every other offer down with it.
@@ -85,7 +85,7 @@ class Wall:
     cover_level: int = 4                    # partial cover granted to those behind
     body: int = 6                           # BODY to break through
     def_value: int | None = None            # resistant DEF an attack must beat (None = legacy/indestructible)
-    ed_value: int | None = None             # ED, when it differs from PD (6E2 p173)
+    ed_value: int | None = None             # ED, when it differs from PD (6E2 p171)
     resistant: bool = True                  # False = Normal Defense, not applied vs Killing
     #: The obj_id of the structure this wall is a FACE of, when it is one.
     #: Nothing else in the data could tell a boarding-house wall from a
@@ -95,7 +95,7 @@ class Wall:
     #: anything else is simply destroyed. See `kirby_combat.collapse`.
     part_of: str | None = None
     walkable_width_m: float = 0.0           # 0 = nothing to stand on
-    # 6E1 p70: None = cannot be climbed; 0 = ordinary (a ladder — no Climbing
+    # 6E1 p68: None = cannot be climbed; 0 = ordinary (a ladder — no Climbing
     # Skill needed); > 0 = difficult, and subtracts from the Climbing roll.
     climb_difficulty: int | None = None
 
@@ -123,7 +123,7 @@ class Wall:
 
 
 def is_climbable(obj: Wall | Surface) -> bool:
-    """True when `obj` declares any climbability at all (6E1 p70).
+    """True when `obj` declares any climbability at all (6E1 p68).
 
     `climb_difficulty is None` means no handholds exist — sheer glass, a force
     wall. Zero is NOT falsy here: it means an ordinary climb needing no Skill.
@@ -191,7 +191,7 @@ class Hazard:
     effect: HazardEffect
 
 
-#: 6E2 p.45's cover is about how much of a target can be seen. A standing
+#: 6E2 p.43's cover is about how much of a target can be seen. A standing
 #: man is about two metres, so anything shorter is something he shoots
 #: over --- which is what makes a wagon cover rather than a wall.
 SEE_OVER_M = 2.0
@@ -217,7 +217,7 @@ class Furnishing:
     0.40 m from the wagon's line, Virgil 0.50, Morgan 0.82.
 
     AND DURABILITY WAS TYPED IN BY HAND, wall by wall, while
-    `kirby_terrain.OBJECT_DURABILITY` --- 6E2 p.173's own Objects Table
+    `kirby_terrain.OBJECT_DURABILITY` --- 6E2 p.171's own Objects Table
     --- sat there carrying DEF and BODY for eighteen materials.
 
     One footprint answers all three, which is why this is one type and
@@ -235,11 +235,11 @@ class Furnishing:
     #: Footprint on the ground, CCW, in metres. THE authoritative shape.
     polygon_xy: list[tuple[float, float]]
     height_m: float
-    #: Keyed to `kirby_terrain.OBJECT_DURABILITY` (6E2 p.173). None is
+    #: Keyed to `kirby_terrain.OBJECT_DURABILITY` (6E2 p.171). None is
     #: allowed only when the numbers are given outright, for a kind of
     #: object the table has no row for.
     material: str | None = None
-    #: 6E2 p.172: the table is "a baseline the GM should change to fit the
+    #: 6E2 p.170: the table is "a baseline the GM should change to fit the
     #: adventure", so an override is the rule and not a hack.
     pd: int | None = None
     ed: int | None = None
@@ -283,7 +283,7 @@ class Furnishing:
             if missing:
                 raise ValueError(
                     f"{self.id}: no material named, so {', '.join(missing)} "
-                    f"must be given outright --- 6E2 p.173's table has no "
+                    f"must be given outright --- 6E2 p.171's table has no "
                     f"row for this kind of object"
                 )
         else:
@@ -292,7 +292,7 @@ class Furnishing:
             if self.material not in OBJECT_DURABILITY:
                 raise ValueError(
                     f"{self.id}: {self.material!r} is not in the Objects "
-                    f"Table (6E2 p.173)"
+                    f"Table (6E2 p.171)"
                 )
 
     @property
@@ -422,7 +422,7 @@ class Scene:
     #: rather than by a line --- a wagon, a barrel stack, a boulder. See
     #: `Furnishing` for the three defects a line could not avoid.
     furnishings: list[Furnishing] = field(default_factory=list)
-    # 6E2 p.8, "COMBAT AND NONCOMBAT TIME": precise (Segment-level) time is
+    # 6E2 p.6, "COMBAT AND NONCOMBAT TIME": precise (Segment-level) time is
     # only tracked when a sequence needs it. A Scene at rest -- a house,
     # five occupants doing chores -- has no Encounter at all; this is that
     # normal, resting state, not an omission. Set only when the scene needs
