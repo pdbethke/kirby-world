@@ -83,3 +83,35 @@ def test_has_geometry():
     assert construct_from_wall(Wall(
         id="d", name="door", segment=(Position(0, 0, 0), Position(1, 0, 0)),
         height_m=2.0, def_value=4, body=3)).has_geometry
+
+
+# -- N3 (re-review): a target with no extent is refused where it is made --
+# A destructible thing with geometry but no extent has no Target Size, so a
+# shot at it cannot be rolled. Refused by name when it is built, so it can
+# never reach a fight's menu and take the whole menu down.
+
+def test_a_destructible_construct_with_no_extent_is_refused_by_name():
+    with pytest.raises(ValueError, match="'speck'"):
+        Construct(obj_id="speck", kind="wall",
+                  segment=(Position(1, 1, 0), Position(1, 1, 0)),
+                  height_m=0.0, def_value=2, body=3)
+
+
+def test_a_destructible_wall_with_no_extent_is_refused_by_name():
+    with pytest.raises(ValueError, match="'flat'"):
+        Wall(id="flat", name="flat", segment=(Position(2, 2, 0), Position(2, 2, 0)),
+             height_m=0.0, def_value=2, body=3)
+
+
+def test_a_furnishing_with_no_extent_is_refused_by_name():
+    with pytest.raises(ValueError, match="'dot'"):
+        Furnishing(id="dot", name="dot", polygon_xy=[(1, 1), (1, 1), (1, 1)],
+                   height_m=0.0, pd=1, ed=1, body=1)
+
+
+def test_an_indestructible_marker_may_have_no_extent():
+    """Nothing shoots it, so nothing needs its size."""
+    Construct(obj_id="mark", kind="wall",
+              segment=(Position(1, 1, 0), Position(1, 1, 0)), height_m=0.0)
+    Wall(id="line", name="line", segment=(Position(2, 2, 0), Position(2, 2, 0)),
+         height_m=0.0)

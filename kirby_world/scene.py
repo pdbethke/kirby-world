@@ -55,6 +55,24 @@ class Surface:
     climb_difficulty: int | None = None
 
 
+def refuse_a_target_with_no_extent(obj_id: str, extent_m: float) -> None:
+    """A destructible thing must have a size (fix round 2, review N3).
+
+    Something that can be shot at is offered as a target, and a shot at an
+    object reads its Target Size (6E2 p.172, p.51), which a thing with no
+    length, width or height does not have. Refused HERE, by name, where it
+    is built, rather than when a fight's menu reads it: a raise inside the
+    menu takes every other offer down with it.
+    """
+    if not extent_m > 0:
+        raise ValueError(
+            f"{obj_id!r} can be destroyed but has no length, width or height "
+            f"(largest extent {extent_m!r} m), so it has no Target Size "
+            "(6E2 p.51) to be shot at: give it its real dimensions, or no "
+            "BODY/DEF if nothing can break it"
+        )
+
+
 @dataclass(frozen=True)
 class Wall:
     """A wall segment blocking movement and/or line of sight."""
@@ -80,6 +98,15 @@ class Wall:
     # 6E1 p70: None = cannot be climbed; 0 = ordinary (a ladder — no Climbing
     # Skill needed); > 0 = difficult, and subtracts from the Climbing roll.
     climb_difficulty: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.def_value is not None:
+            from kirby_terrain import largest_extent_m
+
+            a, b = self.segment
+            refuse_a_target_with_no_extent(self.id, largest_extent_m(
+                segment=((a.x, a.y, a.z), (b.x, b.y, b.z)),
+                height_m=self.height_m, band=None))
 
     @property
     def pd(self) -> int | None:
@@ -245,6 +272,10 @@ class Furnishing:
                 f"{self.id}: a footprint needs at least three corners, "
                 f"got {len(self.polygon_xy)}"
             )
+        from kirby_terrain import largest_extent_m
+
+        refuse_a_target_with_no_extent(self.id, largest_extent_m(
+            footprint=self.polygon_xy, height_m=self.height_m, band=None))
         if self.material is None:
             missing = [n for n, v in
                        (("pd", self.pd), ("ed", self.ed), ("body", self.body))

@@ -16,6 +16,12 @@ Additive, so a patch release (kirby-combat pins `kirby-world<0.3.0`). Requires
   counts, so terrain and world cannot measure differently. The scale is
   terrain's (RULING F13: the 6E2 p.189 Vehicle Size Table's). New
   `Construct.has_geometry`: a segment or a polygon.
+- **A target with no extent is refused where it is built** (fix round 2,
+  review N3): a destructible `Construct`, a `Wall` with a `def_value`, or a
+  `Furnishing` whose largest extent is 0 raises ValueError naming it
+  (`scene.refuse_a_target_with_no_extent`). It has no Target Size, and
+  reading one inside a fight's menu took the whole menu down. An
+  indestructible marker may still have no extent.
 - **Derived, not stated** (RULING): computed by kirby-terrain's one function,
   `target_size_from_extent`, the one `TerrainObject.target_size` uses, so the
   size travels with the geometry every projection already carries

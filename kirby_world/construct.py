@@ -17,7 +17,7 @@ from typing import Literal
 from kirby_terrain import TargetSize, largest_extent_m, target_size_from_extent
 
 from kirby_world.geometry import point_in_polygon_xy
-from kirby_world.scene import Hazard, Position, Wall
+from kirby_world.scene import Hazard, Position, Wall, refuse_a_target_with_no_extent
 
 EffectKind = Literal["damage", "suffocation", "status", "mental"]  # "mental" reserved (v1: not resolved)
 EffectGating = Literal["physical_def", "breathing_swimming", "mental_disbelief", "none"]
@@ -85,6 +85,11 @@ class Construct:
     # (e.g. "sight", "mental") and whether the creating combatant sees through it.
     sense_group: str | None = None
     creator_immune: bool = False
+
+    def __post_init__(self) -> None:
+        # A target needs a size (review N3): see `refuse_a_target_with_no_extent`.
+        if self.destructible and self.has_geometry:
+            refuse_a_target_with_no_extent(self.obj_id, self.largest_dimension_m)
 
     @property
     def destructible(self) -> bool:
