@@ -73,8 +73,9 @@ def check_tag_matches(version: str) -> None:
 def check_imports_clean(wheel: Path, version: str) -> None:
     """The wheel must import, and answer a geometry question, with nothing
     else installed --- in particular with no fight engine. kirby-terrain is
-    a declared dependency but is read lazily, only for a Furnishing's
-    durability, so the probe below needs neither.
+    a declared dependency, imported at module load since 0.2.3 (a Construct's
+    Target Size), so the probe is handed that one package and nothing else
+    from site-packages: the wheel plus its declared dependency, no fight.
 
     An editable install of this very repo puts a `.pth` file on `sys.path`
     that wins over `PYTHONPATH`, so a naive probe silently imports the
@@ -83,6 +84,10 @@ def check_imports_clean(wheel: Path, version: str) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         with zipfile.ZipFile(wheel) as z:
             z.extractall(tmp)
+        deps = Path(tmp) / "_declared_deps"
+        deps.mkdir()
+        import kirby_terrain
+        (deps / "kirby_terrain").symlink_to(Path(kirby_terrain.__file__).parent)
         probe = (
             "import os, sys;"
             "sys.modules['kirby_combat'] = None;"
@@ -100,7 +105,7 @@ def check_imports_clean(wheel: Path, version: str) -> None:
         res = subprocess.run(
             [sys.executable, "-S", "-c", probe],
             cwd=tmp,
-            env={"PATH": os.environ.get("PATH", ""), "PYTHONPATH": tmp, "EXPECTED_ROOT": tmp},
+            env={"PATH": os.environ.get("PATH", ""), "PYTHONPATH": os.pathsep.join([tmp, str(deps)]), "EXPECTED_ROOT": tmp},
             capture_output=True,
             text=True,
             check=False,
