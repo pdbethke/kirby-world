@@ -183,12 +183,22 @@ def _footprint_between(furnishing, shooter_pos: Position, target_pos: Position) 
     span = _d(shooter_pos, target_pos)
     if span <= 0:
         return False
+    # A point outside the footprint's own box cannot be inside the footprint,
+    # so it is not asked about. `_on_segment` counts an edge as inside to
+    # 1e-9; the box is grown past that, or the two could disagree.
+    xs = [p[0] for p in furnishing.polygon_xy]
+    ys = [p[1] for p in furnishing.polygon_xy]
+    lo_x, hi_x = min(xs) - 1e-6, max(xs) + 1e-6
+    lo_y, hi_y = min(ys) - 1e-6, max(ys) + 1e-6
+    ax, ay, bx, by = shooter_pos.x, shooter_pos.y, target_pos.x, target_pos.y
+    if max(ax, bx) < lo_x or min(ax, bx) > hi_x or max(ay, by) < lo_y or min(ay, by) > hi_y:
+        return False
     steps = max(2, int(span / FOOTPRINT_SAMPLE_M))
     for i in range(steps + 1):
         t = i / steps
-        x = shooter_pos.x + (target_pos.x - shooter_pos.x) * t
-        y = shooter_pos.y + (target_pos.y - shooter_pos.y) * t
-        if furnishing.occupies(x, y):
+        x = ax + (bx - ax) * t
+        y = ay + (by - ay) * t
+        if lo_x <= x <= hi_x and lo_y <= y <= hi_y and furnishing.occupies(x, y):
             return True
     return False
 

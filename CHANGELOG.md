@@ -1,7 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.2.4
 
+Additive, so a patch release (kirby-combat pins `kirby-world<0.3.0`).
+
+- **`ArenaGenerator.CITY_STREET`**: a road with sidewalks, a row of buildings
+  with alleys between them and roofs to stand on, and a car park; cars, taxis,
+  vans, dumpsters and barriers to fight behind. Shares no draws with
+  `WALLS_ONLY` or `WITH_COVER`, whose maps are unchanged (goldens).
+  RULING: a building's four faces breach and the building itself is
+  indestructible, because nothing takes the faces and roof of a fallen one
+  off the board.
+- **Cover is quicker to work out** on a map with a lot of furniture: a sight
+  line no longer asks a footprint about points outside its bounding box. Same
+  answers.
 - Docs and comments only: book cites now name the PRINTED page of the book. Earlier released notes below used the codex's PDF page numbers (printed + 2 for 6E1/6E2, +1 for the Equipment Guide), so a page in an older entry may be two higher than the printed one.
 
 ## 0.2.3

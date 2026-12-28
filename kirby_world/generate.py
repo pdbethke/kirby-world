@@ -33,6 +33,9 @@ import random
 from dataclasses import dataclass
 from enum import Enum
 
+from kirby_terrain import OBJECT_DURABILITY
+
+from kirby_world.construct import Construct
 from kirby_world.scene import (
     AmbientConditions,
     Furnishing,
@@ -70,6 +73,9 @@ class ArenaGenerator(str, Enum):
     WALLS_ONLY = "walls_only"
     #: The same draws, then furnishings placed after the start positions.
     WITH_COVER = "with_cover"
+    #: A real place: a road with a row of buildings on one side and a car
+    #: park on the other. Shares no draws with the two above.
+    CITY_STREET = "city_street"
 
 
 def _require_generator(generator) -> ArenaGenerator:
@@ -77,7 +83,7 @@ def _require_generator(generator) -> ArenaGenerator:
     if not isinstance(generator, ArenaGenerator):
         raise TypeError(
             f"generator must be an ArenaGenerator, got {generator!r}; pass "
-            f"ArenaGenerator.WALLS_ONLY or ArenaGenerator.WITH_COVER"
+            f"one of {', '.join(f'ArenaGenerator.{g.name}' for g in ArenaGenerator)}"
         )
     return generator
 
@@ -183,6 +189,8 @@ def generate_arena(rng: random.Random, *, fighter_count: int,
     a crowd needs more to stand behind, and a duel still needs somewhere to go.
     """
     generator = _require_generator(generator)
+    if generator is ArenaGenerator.CITY_STREET:
+        return _city_street(rng, fighter_count)
     h = _half_extent(fighter_count)
     name = f"random-{rng.getrandbits(24):06x}"
 
@@ -383,6 +391,166 @@ def _furnishings(rng, fighter_count, h, walls, tiers, hazards, starts):
             raise ArenaUnplaceable(
                 f"no clear place for furnishing {i} after {PLACEMENT_ATTEMPTS} attempts"
             )
+    return placed
+
+
+# ---- CITY_STREET ----
+#
+# The street runs along x. Sizes are ours, in metres; durability is the
+# Objects Table's (6E2 p.171).
+
+ROAD_HALF_M = 5.0
+SIDEWALK_M = 4.0
+#: How far the building side and the car park reach from the road's middle.
+BUILDING_SIDE_M = 23.0
+CAR_PARK_SIDE_M = 25.0
+
+#: (material of the faces, length along the street, depth, height).
+BUILDING_KINDS: tuple[tuple[str, float, float, float], ...] = (
+    ("brick wall", 14.8, 9.1, 8.0),
+    ("brick wall", 8.0, 9.8, 8.0),
+    ("brick wall", 8.0, 8.5, 11.6),
+    ("concrete wall", 8.7, 8.3, 15.2),
+    ("concrete wall", 18.7, 12.0, 15.2),
+    ("brick wall", 18.7, 8.5, 13.2),
+    ("concrete wall", 12.3, 12.6, 20.4),
+)
+
+#: (kind, material, length, width, height), as FURNISHING_KINDS.
+VEHICLE_KINDS: tuple[tuple[str, str, float, float, float], ...] = (
+    ("car", "automobile", 4.5, 2.0, 1.6),
+    ("car", "automobile", 4.5, 2.0, 1.6),
+    ("taxi", "automobile", 4.5, 2.0, 1.7),
+    ("police_car", "automobile", 4.7, 2.0, 1.7),
+    ("van", "automobile", 5.0, 2.2, 2.2),
+)
+#: RULING: the Objects Table has no skip. A dumpster is sheet steel, so it
+#: takes the metal fire door's row.
+DUMPSTER = ("dumpster", "metal fire door", 2.2, 1.6, 1.3)
+BARRIER = ("barrier", "concrete wall", 3.0, 0.6, 1.0)
+
+
+def _city_street(rng: random.Random, fighter_count: int) -> Arena:
+    """A road, a row of buildings with alleys between them, and a car park.
+
+    RULING: a building's FACES break and the building does not. A face holed
+    is a breach (kirby-combat's `collapse`); bringing the whole thing down
+    would have to take its faces and its roof with it, and nothing does that.
+    """
+    half = max(24.0, 3.0 * fighter_count)
+    name = f"city-street-{rng.getrandbits(24):06x}"
+    surfaces = [
+        Surface(id="ground", name="ground", elevation_m=0.0, surface_type="ground",
+                polygon_xy=[(-half, -BUILDING_SIDE_M), (half, -BUILDING_SIDE_M),
+                            (half, CAR_PARK_SIDE_M), (-half, CAR_PARK_SIDE_M)]),
+        Surface(id="road", name="asphalt road", elevation_m=0.0, surface_type="road",
+                polygon_xy=_rect(0.0, 0.0, half, ROAD_HALF_M)),
+    ]
+    walls: list[Wall] = []
+    buildings: list[Construct] = []
+    alleys: list[tuple[float, float]] = []
+    x = -half + round(rng.uniform(0.0, 3.0), 1)
+    while True:
+        fits = [k for k in BUILDING_KINDS if x + k[1] <= half]
+        if not fits:
+            break
+        material, length, depth, height = rng.choice(fits)
+        _add_building(len(buildings), x, material, length, depth, height,
+                      surfaces, walls, buildings)
+        gap = round(rng.uniform(3.5, 5.0), 1)
+        alleys.append((round(x + length, 2), round(x + length + gap, 2)))
+        x = round(x + length + gap, 2)
+
+    starts = _street_starts(rng, fighter_count, half)
+    scene = Scene(
+        id=name, name=name,
+        bounds=SceneBounds(-half, -BUILDING_SIDE_M, -5.0, half, CAR_PARK_SIDE_M, 45.0),
+        surfaces=surfaces, walls=walls, hazards=[], ambient=AmbientConditions(),
+        combatant_positions={}, constructs=buildings,
+        furnishings=_street_cover(rng, half, alleys, starts),
+    )
+    return Arena(scene=scene, start_positions=starts)
+
+
+def _add_building(n, x, material, length, depth, height, surfaces, walls, buildings):
+    """One building fronting the sidewalk: its mass, its roof, its four faces."""
+    front = -(ROAD_HALF_M + SIDEWALK_M)
+    bid = f"building_{n}"
+    poly = [(round(px, 2), round(py, 2)) for px, py in (
+        (x, front - depth), (x + length, front - depth), (x + length, front), (x, front))]
+    buildings.append(Construct(
+        obj_id=bid, kind="wall", polygon_xy=poly, elevation_range_m=(0.0, height),
+        height_m=height, blocks_los=True, blocks_movement=True, cover_level=4,
+    ))
+    surfaces.append(Surface(id=f"{bid}_roof", name=f"{bid} roof", polygon_xy=poly,
+                            elevation_m=height, surface_type="rooftop"))
+    stuff = OBJECT_DURABILITY[material]
+    for side, a, b in zip(("back", "right", "front", "left"), poly, poly[1:] + poly[:1]):
+        walls.append(Wall(
+            id=f"{bid}_{side}", name=f"{bid} {side} {material}",
+            segment=(Position(*a, 0.0), Position(*b, 0.0)), height_m=height,
+            cover_level=4, body=stuff.body, def_value=stuff.pd, ed_value=stuff.ed,
+            part_of=bid, climb_difficulty=_climb_difficulty_for(height),
+        ))
+
+
+def _street_starts(rng, fighter_count, half):
+    """Evenly round an oval over the road and the front of the car park.
+
+    By arc length, not by angle: equal angles bunch a crowd up at the two
+    ends of a long oval.
+    """
+    a, b, cy, steps = 0.7 * half, 8.0, 4.0, 720
+    ring = [(a * math.cos(math.tau * i / steps), cy + b * math.sin(math.tau * i / steps))
+            for i in range(steps + 1)]
+    along = [0.0]
+    for p, q in zip(ring, ring[1:]):
+        along.append(along[-1] + math.dist(p, q))
+    offset = rng.random()
+    starts = []
+    for i in range(fighter_count):
+        want = along[-1] * ((offset + i / fighter_count) % 1.0)
+        at = next(k for k, d in enumerate(along) if d >= want)
+        starts.append((round(ring[at][0], 2), round(ring[at][1], 2), 0.0))
+    return starts
+
+
+def _street_cover(rng, half, alleys, starts):
+    """Vehicles at the kerbs and in the bays, barriers in the road, dumpsters
+    in the alleys. Every spot is offered in order and one too near a start
+    position is left empty."""
+    spots: list[tuple[tuple[str, str, float, float, float], float, float, float]] = []
+    x = -half + 4.0
+    while x <= half - 4.0:                          # both kerbs, nose to tail
+        for y in (-3.8, 3.8):
+            if rng.random() < 0.45:
+                spots.append((rng.choice(VEHICLE_KINDS), x, y, 0.0 if y < 0 else math.pi))
+        x += 7.0
+    x = -half + 2.5
+    while x <= half - 2.5:                          # two rows of bays
+        for y, turn in ((13.0, math.pi / 2), (21.0, -math.pi / 2)):
+            if rng.random() < 0.4:
+                spots.append((rng.choice(VEHICLE_KINDS), x, y, turn))
+        x += 3.2
+    for _ in range(max(2, int(half // 12))):        # roadworks
+        spots.append((BARRIER, rng.uniform(-half * 0.8, half * 0.8), rng.uniform(-1.0, 1.0),
+                      rng.uniform(-0.3, 0.3)))
+    for left, right in alleys:
+        if right <= half and rng.random() < 0.7:
+            spots.append((DUMPSTER, (left + right) / 2, -12.0, math.pi / 2))
+
+    placed: list[Furnishing] = []
+    for (kind, material, length, width, height), cx, cy, turn in spots:
+        reach = math.hypot(length, width) / 2.0
+        polygon = _footprint(cx, cy, length, width, turn)
+        if any(math.hypot(sx - cx, sy - cy) < reach + FURNISHING_START_CLEARANCE_M
+               for sx, sy, _z in starts):
+            continue
+        if any(_polygons_overlap(polygon, f.polygon_xy) for f in placed):
+            continue
+        n = len(placed)
+        placed.append(Furnishing(id=f"furnishing_{n}", name=f"{kind}_{n}",
+                                 polygon_xy=polygon, height_m=height, material=material))
     return placed
 
 
