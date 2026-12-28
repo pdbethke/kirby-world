@@ -28,6 +28,7 @@ had and the generator had dropped.
 """
 from __future__ import annotations
 
+import itertools
 import math
 import random
 from dataclasses import dataclass
@@ -507,7 +508,7 @@ def _street_starts(rng, fighter_count, half):
     ring = [(a * math.cos(math.tau * i / steps), cy + b * math.sin(math.tau * i / steps))
             for i in range(steps + 1)]
     along = [0.0]
-    for p, q in zip(ring, ring[1:]):
+    for p, q in itertools.pairwise(ring):
         along.append(along[-1] + math.dist(p, q))
     offset = rng.random()
     starts = []

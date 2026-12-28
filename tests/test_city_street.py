@@ -1,6 +1,7 @@
 """CITY_STREET: a road, a row of buildings, a car park, and cover to fight from."""
 from __future__ import annotations
 
+import itertools
 import json
 import math
 import random
@@ -59,7 +60,7 @@ def test_buildings_stand_inside_the_map_and_apart():
             boxes = sorted(_box(c.polygon_xy) for c in _buildings(scene))
             for x0, y0, x1, y1 in boxes:
                 assert b.min_x <= x0 < x1 <= b.max_x and b.min_y <= y0 < y1 <= b.max_y
-            for left, right in zip(boxes, boxes[1:]):
+            for left, right in itertools.pairwise(boxes):
                 assert right[0] - left[2] >= 3.0, "an alley a man can use"
 
 
