@@ -445,6 +445,9 @@ def _city_street(rng: random.Random, fighter_count: int) -> Arena:
                             (half, CAR_PARK_SIDE_M), (-half, CAR_PARK_SIDE_M)]),
         Surface(id="road", name="asphalt road", elevation_m=0.0, surface_type="road",
                 polygon_xy=_rect(0.0, 0.0, half, ROAD_HALF_M)),
+        Surface(id="car_park", name="asphalt car park", elevation_m=0.0, surface_type="road",
+                polygon_xy=[(-half, ROAD_HALF_M + SIDEWALK_M), (half, ROAD_HALF_M + SIDEWALK_M),
+                            (half, CAR_PARK_SIDE_M), (-half, CAR_PARK_SIDE_M)]),
     ]
     walls: list[Wall] = []
     buildings: list[Construct] = []

@@ -42,7 +42,8 @@ def test_the_golden_holds():
 def test_there_is_a_road_between_the_buildings_and_the_car_park():
     for seed in SEEDS:
         scene = _street(seed).scene
-        (road,) = [s for s in scene.surfaces if s.surface_type == "road"]
+        road, park = [s for s in scene.surfaces if s.surface_type == "road"]
+        assert _box(park.polygon_xy)[1] > _box(road.polygon_xy)[3], "a sidewalk between them"
         _, road_lo, _, road_hi = _box(road.polygon_xy)
         assert _buildings(scene)
         for b in _buildings(scene):
