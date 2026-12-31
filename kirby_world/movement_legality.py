@@ -12,8 +12,10 @@ Per-mode rules (spec §2 / Decisions §3):
   - leaping       horizontal up to distance_m, vertical up to distance_m/2;
                   clears a wall whose top (relative to the start) is within the
                   leap's vertical capacity; falls if the landing is unsupported.
-  - flight        free 3D within range, up to the scene ceiling; over walls; no
-                  fall (sustained).
+  - flight        free 3D within range, up to the scene ceiling, through no wall
+                  or floor; over one by the cheapest up-level-down route;
+                  climbing uses double and a dive half (`metres_used`, 6E2
+                  p.25); no fall (sustained).
   - teleportation any *supported* destination within range; ignores walls (no
                   path); no fall.
   - swimming      only toward/within a water surface; otherwise unavailable.
@@ -36,14 +38,16 @@ from dataclasses import dataclass
 
 from kirby_world.falling import FallingResult, is_supported_at, resolve_fall
 from kirby_world.geometry import (
+    WALL_FACE_CLEARANCE_M,
     distance_3d,
+    first_blocking_surface,
     point_in_polygon_xy,
     segment_intersection_xy,
     segments_intersect_xy,
     short_of_the_wall,
     wall_height_blocks,
 )
-from kirby_world.scene import Position, Scene, Wall, is_climbable
+from kirby_world.scene import Position, Scene, Surface, Wall, is_climbable
 
 _EPS = 1e-6
 _FALL_COMBATANT_ID = "mover"   # default; overridden by movement_reach(combatant_id=)
@@ -82,9 +86,28 @@ def mode_requires_support(mode: str) -> bool:
 
 @dataclass
 class MovementOutcome:
+    """Where a move ends. ``via`` is the points he turned at on the way, in
+    order and without the ends: empty for a straight line, which only Flight
+    leaves. ``metres_used`` is what the move counts against his movement
+    (`metres_used`), up to ``landing``; a fall after it is gravity's. ``under_way``
+    is True when he ran out of metres part way along a clear route in Flight, so
+    the same move again takes him on, even where a climb brought him no
+    nearer in a straight line."""
     reachable: bool
     landing: Position
-    fall: FallingResult | None = None
+    fall: FallingResult | None
+    via: tuple[Position, ...]
+    metres_used: float
+    under_way: bool
+
+
+def _direct(*, from_pos: Position, reachable: bool, landing: Position,
+            fall: FallingResult | None) -> MovementOutcome:
+    """A move in one straight line that uses the metres it covers: every mode
+    but Flight."""
+    return MovementOutcome(reachable=reachable, landing=landing, fall=fall,
+                           via=(), metres_used=distance_3d(from_pos, landing),
+                           under_way=False)
 
 
 def _xy_distance(a: Position, b: Position) -> float:
@@ -193,7 +216,7 @@ def movement_reach(
     failure.
     """
     if not mover_can_move:
-        return MovementOutcome(reachable=False, landing=from_pos, fall=None)
+        return _direct(from_pos=from_pos, reachable=False, landing=from_pos, fall=None)
 
     if mode == "running":
         return _running(from_pos, to_pos, distance_m, scene, combatant_id)
@@ -210,7 +233,7 @@ def movement_reach(
         return _tunneling(from_pos, to_pos, distance_m, scene)
     if mode == "climbing":
         return _climbing(from_pos, to_pos, distance_m, scene)
-    return MovementOutcome(reachable=False, landing=from_pos, fall=None)
+    return _direct(from_pos=from_pos, reachable=False, landing=from_pos, fall=None)
 
 
 def _running(
@@ -236,8 +259,8 @@ def _running(
                 landing = Position(sx, sy, impact.z, impact.facing)
             else:
                 landing = _clamp_xy_toward(from_pos, impact, distance_m)
-            return MovementOutcome(
-                reachable=False, landing=landing,
+            return _direct(
+                from_pos=from_pos, reachable=False, landing=landing,
                 fall=_maybe_fall(landing, scene, combatant_id),
             )
         # Wall is beyond our reach; fall through to the clamp-to-distance path.
@@ -247,8 +270,8 @@ def _running(
         # start's z) and report unreachable.
         landing = _clamp_xy_toward(from_pos, to_pos, distance_m)
         landing = Position(landing.x, landing.y, from_pos.z, landing.facing)
-        return MovementOutcome(
-            reachable=False, landing=landing,
+        return _direct(
+            from_pos=from_pos, reachable=False, landing=landing,
             fall=_maybe_fall(landing, scene, combatant_id),
         )
 
@@ -260,8 +283,8 @@ def _running(
     else:
         landing = _clamp_xy_toward(from_pos, to_pos, distance_m)
         reachable = False
-    return MovementOutcome(
-        reachable=reachable, landing=landing,
+    return _direct(
+        from_pos=from_pos, reachable=reachable, landing=landing,
         fall=_maybe_fall(landing, scene, combatant_id),
     )
 
@@ -307,44 +330,157 @@ def _leaping(
         # Clamp horizontally toward the target (overshoot short of it).
         landing = _clamp_xy_toward(from_pos, to_pos, horizontal_cap)
 
-    return MovementOutcome(
-        reachable=reachable, landing=landing,
+    return _direct(
+        from_pos=from_pos, reachable=reachable, landing=landing,
         fall=_maybe_fall(landing, scene, combatant_id),
     )
+
+
+def metres_used(mode: str, a: Position, b: Position, scene: Scene) -> float:
+    """What the straight line from ``a`` to ``b`` counts against a mover's
+    metres of ``mode``.
+
+    THE ONE COPY of what a move costs in distance: the reach question and the
+    END a move is charged both ask here. Every mode but Flight uses the metres
+    it covers. In Flight, against gravity, 2m are used for each 1m gained, and
+    a dive covers +1m for each 1m used (6E2 p.25, p.28).
+
+    RULING, a slope: the book states straight up and straight down. A climb
+    adds its rise to the length of the line and a dive gives back half its
+    drop, which are the book's figures at the vertical and nothing at the
+    level. The place's own gravity scales both.
+    """
+    covered = distance_3d(a, b)
+    if mode != "flight":
+        return covered
+    gravity = scene.ambient.gravity_scale
+    rise = b.z - a.z
+    if rise >= 0.0:
+        return covered + gravity * rise
+    return covered + rise * gravity / (1.0 + gravity)
+
+
+def _along(a: Position, b: Position, t: float) -> Position:
+    return Position(x=a.x + (b.x - a.x) * t, y=a.y + (b.y - a.y) * t,
+                    z=a.z + (b.z - a.z) * t, facing=b.facing)
+
+
+def _solid_floors(scene: Scene) -> list[Surface]:
+    return [s for s in scene.surfaces
+            if s.is_supporting and s.surface_type != "water"]
+
+
+def _solid_on_leg(a: Position, b: Position, scene: Scene) -> Position | None:
+    """Where the first solid thing on the straight line from ``a`` to ``b``
+    stops a flier, on the side he came from; None when the line is clear.
+
+    A wall stops him at the height he meets it, so he passes over its top and
+    under its foot. A floor stops him from above and from below: he lands on
+    it or ends just under it.
+    """
+    stops: list[tuple[float, Position]] = []
+    level = _xy_distance(a, b)
+    for wall in scene.walls:
+        if not wall.blocks_movement:
+            continue
+        w1, w2 = wall.segment
+        if level < _EPS:
+            # Straight up or down: only a wall he is on the line of.
+            near = _nearest_point_on_segment_xy(a.x, a.y, w1.x, w1.y, w2.x, w2.y)
+            base = min(w1.z, w2.z)
+            top = base + wall.height_m
+            if (math.hypot(near[0] - a.x, near[1] - a.y) < _EPS
+                    and min(a.z, b.z) < top - _EPS and max(a.z, b.z) > base + _EPS):
+                face = max(a.z, base) if b.z > a.z else min(a.z, top)
+                t = (face - a.z) / (b.z - a.z)
+                stops.append((t, _along(a, b, t)))
+            continue
+        hit = segment_intersection_xy((a.x, a.y), (b.x, b.y), (w1.x, w1.y), (w2.x, w2.y))
+        if hit is None:
+            continue
+        d = math.hypot(hit[0] - a.x, hit[1] - a.y)
+        t = d / level
+        if not wall_height_blocks(_along(a, b, t).z, wall):
+            continue
+        sx, sy = short_of_the_wall((a.x, a.y), hit)
+        stops.append((t, _along(a, b, math.hypot(sx - a.x, sy - a.y) / level)))
+    floor = first_blocking_surface(a, b, sorted(
+        _solid_floors(scene), key=lambda s: abs(s.elevation_m - a.z)))
+    if floor is not None:
+        rise = b.z - a.z
+        t = (floor.elevation_m - a.z) / rise
+        if rise > 0.0:
+            t_stop = max(0.0, t - WALL_FACE_CLEARANCE_M / rise)
+            stops.append((t, _along(a, b, t_stop)))
+        else:
+            on_it = _along(a, b, t)
+            stops.append((t, Position(on_it.x, on_it.y, floor.elevation_m, on_it.facing)))
+    return min(stops, key=lambda s: s[0])[1] if stops else None
+
+
+def _route(a: Position, b: Position, scene: Scene) -> list[Position] | None:
+    """The points of a clear flight from ``a`` to ``b``, ends included: the
+    straight line, or failing that the cheapest of up (or down), level, and
+    down (or up). None when neither is clear.
+
+    One simple detour, not pathfinding: it does not go round the end of a wall
+    too high to clear.
+    """
+    if _solid_on_leg(a, b, scene) is None:
+        return [a, b]
+    heights = {a.z, b.z} | {s.elevation_m for s in _solid_floors(scene)}
+    for wall in scene.walls:
+        if wall.blocks_movement:
+            heights.add(min(p.z for p in wall.segment) + wall.height_m)
+    best: tuple[float, list[Position]] | None = None
+    for h in sorted(heights):
+        if not (scene.bounds.min_z - _EPS <= h <= scene.bounds.max_z + _EPS):
+            continue
+        points = [a]
+        for p in (Position(a.x, a.y, h, b.facing), Position(b.x, b.y, h, b.facing), b):
+            if distance_3d(points[-1], p) > _EPS:
+                points.append(p)
+        legs = list(zip(points, points[1:]))
+        cost = sum(metres_used("flight", p, q, scene) for p, q in legs)
+        if best is not None and cost >= best[0]:
+            continue
+        if all(_solid_on_leg(p, q, scene) is None for p, q in legs):
+            best = (cost, points)
+    return best[1] if best is not None else None
 
 
 def _flight(
     from_pos: Position, to_pos: Position, distance_m: float, scene: Scene
 ) -> MovementOutcome:
-    d3 = distance_3d(from_pos, to_pos)
-    reachable = (
-        d3 <= distance_m + _EPS
-        and to_pos.z <= scene.bounds.max_z + _EPS
-    )
-    # Flight is sustained — it never falls. Landing is the target when reachable,
-    # else clamped toward it (3D) at the ceiling-limited point.
-    if reachable:
-        landing = to_pos
-    else:
-        landing = _flight_clamp(from_pos, to_pos, distance_m, scene)
-    return MovementOutcome(reachable=reachable, landing=landing, fall=None)
+    """Free movement in three dimensions, through nothing solid.
 
-
-def _flight_clamp(
-    from_pos: Position, to_pos: Position, distance_m: float, scene: Scene
-) -> Position:
-    d3 = distance_3d(from_pos, to_pos)
-    if d3 < _EPS:
-        return to_pos
-    frac = min(1.0, distance_m / d3)
-    z = from_pos.z + (to_pos.z - from_pos.z) * frac
-    z = min(z, scene.bounds.max_z)
-    return Position(
-        x=from_pos.x + (to_pos.x - from_pos.x) * frac,
-        y=from_pos.y + (to_pos.y - from_pos.y) * frac,
-        z=z,
-        facing=to_pos.facing,
-    )
+    Flight is sustained, so it never falls. Out of metres, he is left as far
+    along his route as they take him; with no route, where the solid thing in
+    his way stopped him.
+    """
+    target = to_pos
+    if to_pos.z > scene.bounds.max_z + _EPS:
+        # The ceiling: he goes toward the point and stops under it.
+        rise = to_pos.z - from_pos.z
+        target = _along(from_pos, to_pos,
+                        max(0.0, (scene.bounds.max_z - from_pos.z) / rise) if rise > 0 else 0.0)
+    route = _route(from_pos, target, scene)
+    whole = route is not None
+    if route is None:
+        route = [from_pos, _solid_on_leg(from_pos, target, scene)]
+    left, at, used, via = distance_m, from_pos, 0.0, []
+    for i, point in enumerate(route[1:], start=1):
+        cost = metres_used("flight", at, point, scene)
+        if cost > left + _EPS:
+            at = _along(at, point, left / cost)
+            return MovementOutcome(reachable=False, landing=at, fall=None,
+                                   via=tuple(via), metres_used=used + left,
+                                   under_way=whole)
+        used, left, at = used + cost, left - cost, point
+        if i < len(route) - 1:
+            via.append(point)
+    return MovementOutcome(reachable=whole and target is to_pos, landing=at,
+                           fall=None, via=tuple(via), metres_used=used, under_way=False)
 
 
 def _noteleport_blocked(
@@ -416,7 +552,7 @@ def _teleportation(
     if reachable and _noteleport_blocked(from_pos, to_pos, scene, ap_levels):
         reachable = False
     landing = to_pos if reachable else from_pos
-    return MovementOutcome(reachable=reachable, landing=landing, fall=None)
+    return _direct(from_pos=from_pos, reachable=reachable, landing=landing, fall=None)
 
 
 def _swimming(
@@ -425,7 +561,7 @@ def _swimming(
     d3 = distance_3d(from_pos, to_pos)
     reachable = d3 <= distance_m + _EPS and _point_in_water(to_pos, scene)
     landing = to_pos if reachable else from_pos
-    return MovementOutcome(reachable=reachable, landing=landing, fall=None)
+    return _direct(from_pos=from_pos, reachable=reachable, landing=landing, fall=None)
 
 
 def _tunneling(
@@ -436,7 +572,7 @@ def _tunneling(
     d3 = distance_3d(from_pos, to_pos)
     reachable = same_z and d3 <= distance_m + _EPS
     landing = to_pos if reachable else from_pos
-    return MovementOutcome(reachable=reachable, landing=landing, fall=None)
+    return _direct(from_pos=from_pos, reachable=reachable, landing=landing, fall=None)
 
 
 def _climbing(
@@ -466,7 +602,7 @@ def _climbing(
     """
     d3 = distance_3d(from_pos, to_pos)
     if d3 > distance_m + _EPS:
-        return MovementOutcome(reachable=False, landing=from_pos, fall=None)
+        return _direct(from_pos=from_pos, reachable=False, landing=from_pos, fall=None)
 
     for wall in scene.walls:
         if not is_climbable(wall):
@@ -491,9 +627,9 @@ def _climbing(
         # between them still punches through the wall's own segment.
         if _first_blocking_wall_xy(from_pos, to_pos, scene, to_pos.z) is not None:
             continue
-        return MovementOutcome(reachable=True, landing=to_pos, fall=None)
+        return _direct(from_pos=from_pos, reachable=True, landing=to_pos, fall=None)
 
-    return MovementOutcome(reachable=False, landing=from_pos, fall=None)
+    return _direct(from_pos=from_pos, reachable=False, landing=from_pos, fall=None)
 
 
 def _nearest_point_on_segment_xy(

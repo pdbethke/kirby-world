@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.6 (unreleased)
+
+Fixes to Flight, and two facts added to a move's outcome.
+
+- **Fixed: a flier no longer passes through walls and floors.** Flight was a
+  range check, so a man flew through a brick wall 10m high and up through a
+  deck. A wall stops him at the height he meets it; a floor stops him from above
+  (he lands on it) and from below. When the straight line is blocked he takes
+  the cheapest up-level-down route, and if he runs out of metres he is left part
+  way along it. Water stops nobody.
+- **Fixed: climbing uses 2m of Flight for each 1m gained, and a dive covers +1m
+  for each 1m used** (6E2 p.25, p.28). RULING: a slope adds its rise, or gives
+  back half its drop. The place's gravity scales both.
+- **Added: `MovementOutcome.via`, `.metres_used` and `.under_way`**, the points
+  he turned at, what the move counts against his movement, and whether the same
+  move again takes him on, and the function `metres_used`.
+
 ## 0.2.5
 
 A new map and a fix, so a patch release (kirby-combat pins `kirby-world<0.3.0`).
