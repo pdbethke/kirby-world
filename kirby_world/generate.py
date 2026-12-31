@@ -129,7 +129,7 @@ def _half_extent(fighter_count: int) -> float:
     return max(20.0, 9.0 * math.sqrt(max(1, fighter_count)))
 
 
-def _climb_difficulty_for(height_m: float) -> int | None:
+def _climb_difficulty_for(height_m: float) -> int:
     """6E1 p.68: an ORDINARY face needs no Skill, a DIFFICULT one does.
 
     Difficulty FOLLOWS FROM HEIGHT rather than being rolled beside it.
@@ -137,14 +137,18 @@ def _climb_difficulty_for(height_m: float) -> int | None:
     trained climbing and 9m sheer faces you could scramble untrained ---
     noise, not architecture. Waist-high cover is something you vault; a
     storey of sheer wall is not.
+
+    The number is how much a DIFFICULT face takes OFF the Climbing roll, so it
+    is positive (`Wall.climb_difficulty`). It was negative through 0.2.4, which
+    reads as Ordinary: anybody climbed any wall.
     """
     if height_m <= 1.5:
         return 0
     if height_m <= 4.0:
-        return -1
+        return 1
     if height_m <= 7.0:
-        return -2
-    return -3
+        return 2
+    return 3
 
 
 def _rect(cx: float, cy: float, hw: float, hh: float) -> list[tuple[float, float]]:

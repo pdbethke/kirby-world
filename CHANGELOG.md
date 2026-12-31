@@ -2,12 +2,18 @@
 
 ## 0.2.5
 
-Additive, so a patch release (kirby-combat pins `kirby-world<0.3.0`).
+A new map and a fix, so a patch release (kirby-combat pins `kirby-world<0.3.0`).
 
+- **Fixed: a tall wall takes the Climbing Skill again** (6E1 p.68).
+  `WALLS_ONLY`, `WITH_COVER` and `CITY_STREET` gave every wall over 1.5 m a
+  NEGATIVE `climb_difficulty`, which the engine reads as Ordinary: anybody
+  climbed it, with no Skill and without a Difficult climb's penalties. It is
+  now 1, 2 or 3 by height. A stored fight rebuilds its map from its seed, so
+  this reaches one already under way: the same ground, a harder climb.
 - **`ArenaGenerator.WAREHOUSE`**: a hall to fight inside, with loading doors, a
   side door, rows of stock and a conveyor line; a catwalk at 4 m reached by
   ladders; and a yard with freight containers, a truck and a tractor. Shares no
-  draws with the other generators, whose maps are unchanged (goldens).
+  draws with the other generators, whose maps change only as above (goldens).
   RULINGS: the hall has no roof, because a floor does not yet stop a flier; the
   Objects Table has no machine, conveyor or container, so each takes the metal
   fire door's row; a ladder is an Ordinary climb nothing breaks; the 8 m outside

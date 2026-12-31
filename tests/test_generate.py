@@ -14,6 +14,8 @@ from __future__ import annotations
 import math
 import random
 
+import pytest
+
 from kirby_world.generate import (
     ArenaGenerator,
     ArenaUnplaceable,
@@ -94,14 +96,28 @@ def test_every_wall_is_destructible():
         assert w.body > 0
 
 
-def test_climb_difficulty_follows_from_height():
-    """6E1 p.68. Rolled independently it produced 0.9m parapets needing
-    trained climbing and 9m sheer faces you could scramble untrained."""
-    for w in (w for seed in range(20) for w in _arena(seed).scene.walls):
-        if w.height_m <= 1.5:
-            assert w.climb_difficulty == 0, "waist-high cover is vaulted"
-        elif w.height_m > 7.0:
-            assert w.climb_difficulty == -3, "a storey of sheer wall is not"
+@pytest.mark.parametrize("generator", list(ArenaGenerator))
+def test_a_wall_too_tall_to_vault_takes_the_climbing_skill(generator):
+    """6E1 p.68. `climb_difficulty` > 0 is a Difficult face, and it is what the
+    engine reads: a negative one is climbed by anybody, with no Skill."""
+    seen = 0
+    for seed in range(20):
+        arena = generate_arena(random.Random(seed), fighter_count=4, generator=generator)
+        for w in arena.scene.walls:
+            if w.climb_difficulty is None or w.name.startswith("ladder_"):
+                continue
+            if w.height_m <= 1.5:
+                assert w.climb_difficulty == 0, "waist-high cover is vaulted"
+            else:
+                assert w.climb_difficulty > 0, f"{w.name}, {w.height_m} m"
+                seen += 1
+    assert seen, "no tall wall was generated, so this proved nothing"
+
+
+def test_a_taller_wall_is_a_harder_climb():
+    from kirby_world.generate import _climb_difficulty_for
+
+    assert [_climb_difficulty_for(h) for h in (1.5, 4.0, 7.0, 9.0)] == [0, 1, 2, 3]
 
 
 # ---- Start positions ----
@@ -158,7 +174,7 @@ def test_arena_for_puts_the_combatants_on_the_ground():
 
 # ---- The generator is versioned: old seeds must keep their maps ----
 
-def test_walls_only_rebuilds_the_0_1_1_scene_byte_for_byte():
+def test_walls_only_rebuilds_its_golden_byte_for_byte():
     """kirby-api rebuilds every fight's map from its seed on each reload, so
     a changed generator would silently change old fights' maps. The golden
     was captured from the unmodified 0.1.1 generator."""
@@ -175,7 +191,7 @@ def test_walls_only_rebuilds_the_0_1_1_scene_byte_for_byte():
         assert rebuilt[key] == golden[key], f"{key} no longer matches 0.1.1"
 
 
-def test_with_cover_rebuilds_the_0_2_0_scene_byte_for_byte():
+def test_with_cover_rebuilds_its_golden_byte_for_byte():
     """The same contract for WITH_COVER, which every new kirby-api random
     fight uses: the golden was captured from the 0.2.0 release code before
     it was published, so any later change to the furnishings (their draw

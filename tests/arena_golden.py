@@ -13,6 +13,11 @@ This serialises a whole Arena (scene plus start positions) deterministically.
 * `tests/golden/arena_warehouse.json` was written with 0.2.5, the release
   that added WAREHOUSE.
 
+0.2.5 rewrote the first three ON PURPOSE: `climb_difficulty` was negative on
+every tall wall, which the engine reads as a face anybody climbs (6E1 p.68).
+Each differs from the file it replaced in the sign of that number and in
+nothing else, so a stored fight keeps its ground and only climbing it changes.
+
 Regenerate only on purpose, and only for a NEW generator:
 `python -m tests.arena_golden WITH_COVER` overwrites that generator's golden,
 which hides exactly the drift the golden exists to catch for one already
