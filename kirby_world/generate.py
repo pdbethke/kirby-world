@@ -38,6 +38,7 @@ from kirby_terrain import OBJECT_DURABILITY
 
 from kirby_world.construct import Construct
 from kirby_world.scene import (
+    SEE_OVER_M,
     AmbientConditions,
     Furnishing,
     Hazard,
@@ -77,6 +78,9 @@ class ArenaGenerator(str, Enum):
     #: A real place: a road with a row of buildings on one side and a car
     #: park on the other. Shares no draws with the two above.
     CITY_STREET = "city_street"
+    #: A hall to fight inside, its roof off, with a catwalk over it and a yard
+    #: outside the loading doors. Shares no draws with the three above.
+    WAREHOUSE = "warehouse"
 
 
 def _require_generator(generator) -> ArenaGenerator:
@@ -192,6 +196,8 @@ def generate_arena(rng: random.Random, *, fighter_count: int,
     generator = _require_generator(generator)
     if generator is ArenaGenerator.CITY_STREET:
         return _city_street(rng, fighter_count)
+    if generator is ArenaGenerator.WAREHOUSE:
+        return _warehouse(rng, fighter_count)
     h = _half_extent(fighter_count)
     name = f"random-{rng.getrandbits(24):06x}"
 
@@ -499,12 +505,17 @@ def _add_building(n, x, material, length, depth, height, surfaces, walls, buildi
 
 
 def _street_starts(rng, fighter_count, half):
-    """Evenly round an oval over the road and the front of the car park.
+    """Evenly round an oval over the road and the front of the car park."""
+    return _round_an_oval(rng, fighter_count, 0.7 * half, 8.0, 4.0)
+
+
+def _round_an_oval(rng, fighter_count, a, b, cy):
+    """Start positions round an oval of half-width a and half-depth b about (0, cy).
 
     By arc length, not by angle: equal angles bunch a crowd up at the two
     ends of a long oval.
     """
-    a, b, cy, steps = 0.7 * half, 8.0, 4.0, 720
+    steps = 720
     ring = [(a * math.cos(math.tau * i / steps), cy + b * math.sin(math.tau * i / steps))
             for i in range(steps + 1)]
     along = [0.0]
@@ -542,13 +553,18 @@ def _street_cover(rng, half, alleys, starts):
     for left, right in alleys:
         if right <= half and rng.random() < 0.7:
             spots.append((DUMPSTER, (left + right) / 2, -12.0, math.pi / 2))
+    return _set_down(spots, [(x, y) for x, y, _z in starts])
 
+
+def _set_down(spots, keep_clear):
+    """The pieces that fit, of those offered as ((kind, material, length, width,
+    height), x, y, turn): in order, one too near a point to keep clear is left out."""
     placed: list[Furnishing] = []
     for (kind, material, length, width, height), cx, cy, turn in spots:
         reach = math.hypot(length, width) / 2.0
         polygon = _footprint(cx, cy, length, width, turn)
         if any(math.hypot(sx - cx, sy - cy) < reach + FURNISHING_START_CLEARANCE_M
-               for sx, sy, _z in starts):
+               for sx, sy in keep_clear):
             continue
         if any(_polygons_overlap(polygon, f.polygon_xy) for f in placed):
             continue
@@ -556,6 +572,195 @@ def _street_cover(rng, half, alleys, starts):
         placed.append(Furnishing(id=f"furnishing_{n}", name=f"{kind}_{n}",
                                  polygon_xy=polygon, height_m=height, material=material))
     return placed
+
+
+# ---- WAREHOUSE ----
+#
+# The front, with its loading doors, is along y = 0, the hall behind it at
+# y < 0 and the yard at y > 0, as CITY_STREET has its buildings and car park:
+# a board seen from the yard looks in at the doors. Sizes are ours, in metres.
+
+#: One piece of the outside wall, and the width of a loading door. A side
+#: comes in pieces because a face out of BODY is breached WHOLE.
+HALL_BAY_M = 5.0
+HALL_HEIGHT_M = 8.0
+#: The top of the outside wall is a ledge: a climber who tops out stands on it.
+HALL_LEDGE_M = 0.6
+#: RULING: 8 m of sheer wall is a Difficult climb at -3 (6E1 p.68 leaves the
+#: size of the penalty to the GM). Positive is difficult: see `scene.Wall`.
+HALL_CLIMB = 3
+CATWALK_M = 2.5
+CATWALK_HEIGHT_M = 4.0
+LADDER_M = 1.0
+YARD_M = 18.0
+#: Open ground kept round the other three sides, so the back is a way out.
+APRON_M = 6.0
+
+#: (kind, material, length, width, height), as FURNISHING_KINDS.
+#: RULING: the Objects Table has no machine, conveyor or freight container.
+#: Each is sheet steel, so each takes the metal fire door's row, as DUMPSTER.
+CRATES = ("crates", "furniture, heavy wood", 1.4, 1.2, 1.2)
+CRATE_STACK = ("crate_stack", "furniture, heavy wood", 2.4, 1.2, 2.2)
+MACHINE = ("machine", "metal fire door", 2.4, 1.9, 2.1)
+CONVEYOR = ("conveyor", "metal fire door", 3.0, 1.2, 1.0)
+CONTAINER = ("container", "metal fire door", 6.0, 2.4, 2.6)
+TRUCK = ("delivery_truck", "automobile", 6.0, 2.4, 3.0)
+TRACTOR = ("tractor", "automobile", 3.2, 1.9, 2.3)
+
+#: What stands on the hall floor. Two in three are low enough to shoot over:
+#: a floor nobody can see across is fought by breaching (module docstring).
+HALL_STOCK = (CRATES, CRATES, CRATES, CRATES, CRATE_STACK, MACHINE)
+
+
+def _warehouse(rng: random.Random, fighter_count: int) -> Arena:
+    """A hall, a catwalk along its back wall, and a yard at its loading doors.
+
+    RULING: the hall has no roof. A floor stops sight and nothing yet stops a
+    flier passing through one, so a roof would be a wall to some and not to
+    others.
+    """
+    crowd = math.sqrt(max(1, fighter_count))
+    across, deep = max(6, math.ceil(2.2 * crowd)), max(4, math.ceil(1.4 * crowd))
+    half, depth = across * HALL_BAY_M / 2, deep * HALL_BAY_M
+    name = f"warehouse-{rng.getrandbits(24):06x}"
+    bounds = SceneBounds(-half - APRON_M, -depth - APRON_M, -5.0, half + APRON_M, YARD_M, 30.0)
+
+    decks = [_deck("catwalk_0", -half, -depth, half, CATWALK_M - depth)]
+    ladders = [_ladder(0, -0.6 * half, CATWALK_M - depth), _ladder(1, 0.6 * half, CATWALK_M - depth)]
+    if fighter_count > 10 or rng.random() < 0.5:    # and down one side
+        decks.append(_deck("catwalk_1", -half, CATWALK_M - depth, CATWALK_M - half, 0.0))
+        ladders.append(_ladder(2, CATWALK_M - half, -0.4 * depth, along_y=True))
+
+    starts = _hall_starts(rng, fighter_count, half, depth)
+    scene = Scene(
+        id=name, name=name, bounds=bounds,
+        surfaces=[
+            Surface(id="ground", name="ground", elevation_m=0.0, surface_type="ground",
+                    polygon_xy=_corners(bounds.min_x, bounds.min_y, bounds.max_x, bounds.max_y)),
+            Surface(id="yard", name="asphalt yard", elevation_m=0.0, surface_type="road",
+                    polygon_xy=_corners(bounds.min_x, 0.0, bounds.max_x, YARD_M)),
+            Surface(id="hall_floor", name="concrete floor", elevation_m=0.0, surface_type="ground",
+                    polygon_xy=_corners(-half, -depth, half, 0.0)),
+            *decks,
+        ],
+        walls=[*_hall_walls(rng, across, deep, half, depth), *ladders],
+        hazards=[], ambient=AmbientConditions(), combatant_positions={},
+        furnishings=_warehouse_stock(rng, half, depth, ladders, starts),
+    )
+    return Arena(scene=scene, start_positions=starts)
+
+
+def _corners(x0: float, y0: float, x1: float, y1: float) -> list[tuple[float, float]]:
+    return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+
+
+def _deck(sid: str, x0: float, y0: float, x1: float, y1: float) -> Surface:
+    return Surface(id=sid, name=sid, polygon_xy=_corners(x0, y0, x1, y1),
+                   elevation_m=CATWALK_HEIGHT_M, surface_type="rooftop")
+
+
+def _ladder(n: int, x: float, y: float, *, along_y: bool = False) -> Wall:
+    """A ladder up to the edge of a deck at (x, y): an Ordinary climb.
+
+    6E1 p.68: anybody climbs a ladder. It stands just inside the deck's edge,
+    so a man who tops out has the deck under him. RULING: nothing breaks it.
+    """
+    inside, reach = 0.1, LADDER_M / 2
+    a, b = (((x - inside, y - reach), (x - inside, y + reach)) if along_y
+            else ((x - reach, y - inside), (x + reach, y - inside)))
+    return Wall(
+        id=f"ladder_{n}", name=f"ladder_{n}",
+        segment=(Position(round(a[0], 2), round(a[1], 2), 0.0),
+                 Position(round(b[0], 2), round(b[1], 2), 0.0)),
+        height_m=CATWALK_HEIGHT_M, blocks_los=False, blocks_movement=False,
+        cover_level=0, climb_difficulty=0,
+    )
+
+
+def _hall_walls(rng, across, deep, half, depth) -> list[Wall]:
+    """The outside, bay by bay, less its doorways.
+
+    A third of the front is loading doors, at least three: two stand open and
+    each of the others is as likely shut. One bay of one end has a side door.
+    """
+    material = rng.choice(("brick wall", "concrete wall"))
+    walls: list[Wall] = []
+
+    def piece(wid, a, b, stuff_name, part_of):
+        stuff = OBJECT_DURABILITY[stuff_name]
+        walls.append(Wall(
+            id=wid, name=f"{wid} {stuff_name}",
+            segment=(Position(*a, 0.0), Position(*b, 0.0)), height_m=HALL_HEIGHT_M,
+            cover_level=4, body=stuff.body, def_value=stuff.pd, ed_value=stuff.ed,
+            part_of=part_of, walkable_width_m=HALL_LEDGE_M, climb_difficulty=HALL_CLIMB,
+        ))
+
+    doors = rng.sample(range(across), max(3, across // 3))
+    for i in range(across):
+        x0, x1 = -half + i * HALL_BAY_M, -half + (i + 1) * HALL_BAY_M
+        piece(f"hall_back_{i}", (x0, -depth), (x1, -depth), material, "hall")
+        if i not in doors:
+            piece(f"hall_front_{i}", (x0, 0.0), (x1, 0.0), material, "hall")
+        elif i not in doors[:2] and rng.random() < 0.5:
+            # Not a face of the hall: a shutter out of BODY comes down whole,
+            # and leaves a doorway where a breached wall leaves a hole.
+            piece(f"door_{i}", (x0, 0.0), (x1, 0.0), "metal fire door", None)
+    side_door = (rng.choice(("left", "right")), rng.randrange(deep))
+    for side, x in (("left", -half), ("right", half)):
+        for i in range(deep):
+            y0, y1 = -depth + i * HALL_BAY_M, -depth + (i + 1) * HALL_BAY_M
+            if (side, i) == side_door:
+                piece(f"hall_{side}_{i}_a", (x, y0), (x, y0 + 1.5), material, "hall")
+                piece(f"hall_{side}_{i}_b", (x, y1 - 1.5), (x, y1), material, "hall")
+            else:
+                piece(f"hall_{side}_{i}", (x, y0), (x, y1), material, "hall")
+    return walls
+
+
+def _hall_starts(rng, fighter_count, half, depth):
+    """Evenly round an oval on the hall floor, clear of the walls and the catwalk."""
+    return _round_an_oval(rng, fighter_count, 0.72 * half, 0.32 * depth,
+                          -(depth - CATWALK_M) / 2)
+
+
+def _warehouse_stock(rng, half, depth, ladders, starts):
+    """Rows of stock on the floor, one of them a conveyor line; freight in the yard."""
+    spots: list[tuple[tuple[str, str, float, float, float], float, float, float]] = []
+    rows = [-3.5 - 3.5 * i for i in range(int((depth - CATWALK_M - 5.0) // 3.5) + 1)]
+    line = rng.choice(rows)
+    for y in rows:
+        x = -half + 3.0
+        while x <= half - 3.0:
+            if y == line:
+                if rng.random() < 0.85:
+                    spots.append((CONVEYOR, x, y, 0.0))
+                x += CONVEYOR[2] + 0.02         # end to end, and not overlapping
+            else:
+                if rng.random() < 0.8:
+                    spots.append((rng.choice(HALL_STOCK), x + rng.uniform(-0.4, 0.4), y,
+                                  rng.choice((0.0, math.pi / 2))))
+                x += 3.4
+    x = -half
+    while x <= half:                                # the yard: freight along the far side
+        if rng.random() < 0.7:
+            spots.append((CONTAINER, x, YARD_M - 2.5, 0.0))
+        x += 7.0
+    for kind, at in ((TRUCK, -0.45), (TRACTOR, 0.1), (CRATES, 0.5)):
+        spots.append((kind, half * (at + rng.uniform(-0.15, 0.15)), rng.uniform(7.0, 9.5),
+                      math.pi / 2 if kind is TRUCK else rng.uniform(-0.4, 0.4)))
+
+    keep_clear = [*((x, y) for x, y, _z in starts),
+                  *(((w.segment[0].x + w.segment[1].x) / 2,
+                     (w.segment[0].y + w.segment[1].y) / 2) for w in ladders)]
+    # Nobody opens the fight with nobody in sight: what stands between a man
+    # and the next one round is low enough to shoot over.
+    ring = [(x, y) for x, y, _z in starts]
+    lines = list(itertools.pairwise([*ring, ring[0]]))
+    spots = [(CRATES if kind[4] >= SEE_OVER_M and any(
+                  _segment_distance((x, y), a, b) <= math.hypot(kind[2], kind[3]) / 2
+                  for a, b in lines) else kind, x, y, turn)
+             for kind, x, y, turn in spots]
+    return _set_down(spots, keep_clear)
 
 
 def arena_for(rng: random.Random, combatants, *, generator: ArenaGenerator) -> Scene:

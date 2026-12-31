@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.5
+
+Additive, so a patch release (kirby-combat pins `kirby-world<0.3.0`).
+
+- **`ArenaGenerator.WAREHOUSE`**: a hall to fight inside, with loading doors, a
+  side door, rows of stock and a conveyor line; a catwalk at 4 m reached by
+  ladders; and a yard with freight containers, a truck and a tractor. Shares no
+  draws with the other generators, whose maps are unchanged (goldens).
+  RULINGS: the hall has no roof, because a floor does not yet stop a flier; the
+  Objects Table has no machine, conveyor or container, so each takes the metal
+  fire door's row; a ladder is an Ordinary climb nothing breaks; the 8 m outside
+  wall is a Difficult one at -3.
+
 ## 0.2.4
 
 Additive, so a patch release (kirby-combat pins `kirby-world<0.3.0`).

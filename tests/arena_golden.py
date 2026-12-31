@@ -10,6 +10,8 @@ This serialises a whole Arena (scene plus start positions) deterministically.
   code (f49fd1d), before 0.2.0 was published; WITH_COVER must rebuild it.
 * `tests/golden/arena_city_street.json` was written with 0.2.4, the release
   that added CITY_STREET.
+* `tests/golden/arena_warehouse.json` was written with 0.2.5, the release
+  that added WAREHOUSE.
 
 Regenerate only on purpose, and only for a NEW generator:
 `python -m tests.arena_golden WITH_COVER` overwrites that generator's golden,
