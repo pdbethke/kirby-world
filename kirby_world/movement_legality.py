@@ -327,8 +327,14 @@ def _leaping(
     if reachable:
         landing = to_pos
     else:
-        # Clamp horizontally toward the target (overshoot short of it).
+        # As far toward it as he gets: up to a wall too tall for him, and down
+        # again at his own level when the target is higher than he can leap.
         landing = _clamp_xy_toward(from_pos, to_pos, horizontal_cap)
+        if rise > vertical_cap + _EPS or not wall_clears:
+            landing = Position(landing.x, landing.y, from_pos.z, landing.facing)
+        if not wall_clears:
+            stopped = first_solid(from_pos, landing, scene)
+            landing = stopped if stopped is not None else landing
 
     return _direct(
         from_pos=from_pos, reachable=reachable, landing=landing,
@@ -370,7 +376,7 @@ def _solid_floors(scene: Scene) -> list[Surface]:
             if s.is_supporting and s.surface_type != "water"]
 
 
-def _solid_on_leg(a: Position, b: Position, scene: Scene) -> Position | None:
+def first_solid(a: Position, b: Position, scene: Scene) -> Position | None:
     """Where the first solid thing on the straight line from ``a`` to ``b``
     stops a flier, on the side he came from; None when the line is clear.
 
@@ -426,7 +432,7 @@ def _route(a: Position, b: Position, scene: Scene) -> list[Position] | None:
     One simple detour, not pathfinding: it does not go round the end of a wall
     too high to clear.
     """
-    if _solid_on_leg(a, b, scene) is None:
+    if first_solid(a, b, scene) is None:
         return [a, b]
     heights = {a.z, b.z} | {s.elevation_m for s in _solid_floors(scene)}
     for wall in scene.walls:
@@ -444,7 +450,7 @@ def _route(a: Position, b: Position, scene: Scene) -> list[Position] | None:
         cost = sum(metres_used("flight", p, q, scene) for p, q in legs)
         if best is not None and cost >= best[0]:
             continue
-        if all(_solid_on_leg(p, q, scene) is None for p, q in legs):
+        if all(first_solid(p, q, scene) is None for p, q in legs):
             best = (cost, points)
     return best[1] if best is not None else None
 
@@ -467,7 +473,7 @@ def _flight(
     route = _route(from_pos, target, scene)
     whole = route is not None
     if route is None:
-        route = [from_pos, _solid_on_leg(from_pos, target, scene)]
+        route = [from_pos, first_solid(from_pos, target, scene)]
     left, at, used, via = distance_m, from_pos, 0.0, []
     for i, point in enumerate(route[1:], start=1):
         cost = metres_used("flight", at, point, scene)

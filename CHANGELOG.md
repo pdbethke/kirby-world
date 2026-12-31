@@ -2,7 +2,7 @@
 
 ## 0.2.6 (unreleased)
 
-Fixes to Flight, and two facts added to a move's outcome.
+Fixes to Flight and Leaping, and three facts added to a move's outcome.
 
 - **Fixed: a flier no longer passes through walls and floors.** Flight was a
   range check, so a man flew through a brick wall 10m high and up through a
@@ -13,9 +13,13 @@ Fixes to Flight, and two facts added to a move's outcome.
 - **Fixed: climbing uses 2m of Flight for each 1m gained, and a dive covers +1m
   for each 1m used** (6E2 p.25, p.28). RULING: a slope adds its rise, or gives
   back half its drop. The place's gravity scales both.
-- **Added: `MovementOutcome.via`, `.metres_used` and `.under_way`**, the points
-  he turned at, what the move counts against his movement, and whether the same
-  move again takes him on, and the function `metres_used`.
+- **Fixed: a leap that falls short no longer lands at the target's height or
+  beyond a wall it cannot clear.** He stops at the wall, or comes down at his
+  own level.
+- **Added: `first_solid`**, where a straight flight is stopped, and
+  `MovementOutcome.via`, `.metres_used` and `.under_way`: the points he turned
+  at, what the move counts against his movement, and whether the same move
+  again takes him on. Also the function `metres_used`.
 
 ## 0.2.5
 

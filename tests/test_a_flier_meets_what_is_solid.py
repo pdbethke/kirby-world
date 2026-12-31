@@ -212,3 +212,19 @@ def test_no_flight_on_any_generated_map_crosses_anything_solid():
                 detours += bool(out.via)
                 blocked += not out.reachable
     assert detours > 50 and blocked > 50
+
+
+def test_a_leap_too_high_for_him_comes_down_at_his_own_level():
+    """Leaping 4m rises 2m. A roof 6m up is out of reach, and he was put in the
+    air at its height."""
+    place = _scene(surfaces=[_floor(6, 2, 20)])
+    out = movement_reach("leaping", Position(0, 3, 0), Position(3, 3, 6), 4, place)
+    assert not out.reachable
+    assert out.landing.z == 0 and out.fall is None
+
+
+def test_a_leap_that_cannot_clear_a_wall_stops_at_it():
+    out = movement_reach("leaping", Position(-2, 0, 0), Position(2, 0, 0), 4,
+                         _scene([_wall(0, 10)]))
+    assert not out.reachable
+    assert -0.1 < out.landing.x < 0
