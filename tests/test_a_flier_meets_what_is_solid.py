@@ -1,10 +1,17 @@
 """Flight over a real place: walls and floors stop it, climbing costs double,
 diving carries further (6E2 p.25, p.28)."""
+import itertools
+
 import pytest
 
 from kirby_world.movement_legality import metres_used, movement_reach
 from kirby_world.scene import (
-    AmbientConditions, Position, Scene, SceneBounds, Surface, Wall,
+    AmbientConditions,
+    Position,
+    Scene,
+    SceneBounds,
+    Surface,
+    Wall,
 )
 
 
@@ -204,11 +211,11 @@ def test_no_flight_on_any_generated_map_crosses_anything_solid():
                 metres = rng.choice((6.0, 20.0, 60.0))
                 out = movement_reach("flight", a, c, metres, scene)
                 points = [a, *out.via, out.landing]
-                for p, q in zip(points, points[1:]):
+                for p, q in itertools.pairwise(points):
                     assert _crosses_something_solid(p, q, scene) is None, (generator, seed, a, c)
                 assert out.metres_used <= metres + 1e-6
                 assert out.metres_used == pytest.approx(
-                    sum(metres_used("flight", p, q, scene) for p, q in zip(points, points[1:])))
+                    sum(metres_used("flight", p, q, scene) for p, q in itertools.pairwise(points)))
                 detours += bool(out.via)
                 blocked += not out.reachable
     assert detours > 50 and blocked > 50

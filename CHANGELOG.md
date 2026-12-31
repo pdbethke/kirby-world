@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.6 (unreleased)
+## 0.2.6 (2026-12-31)
 
 Fixes to Flight and Leaping, and three facts added to a move's outcome.
 

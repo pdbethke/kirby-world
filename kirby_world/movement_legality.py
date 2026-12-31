@@ -33,6 +33,7 @@ geometry helpers from `scene/geometry.py` (`segment_intersection_xy`,
 """
 from __future__ import annotations
 
+import itertools
 import math
 from dataclasses import dataclass
 
@@ -446,7 +447,7 @@ def _route(a: Position, b: Position, scene: Scene) -> list[Position] | None:
         for p in (Position(a.x, a.y, h, b.facing), Position(b.x, b.y, h, b.facing), b):
             if distance_3d(points[-1], p) > _EPS:
                 points.append(p)
-        legs = list(zip(points, points[1:]))
+        legs = list(itertools.pairwise(points))
         cost = sum(metres_used("flight", p, q, scene) for p, q in legs)
         if best is not None and cost >= best[0]:
             continue
